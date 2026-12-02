@@ -46,10 +46,11 @@ public class QuestionDao {
             }
             Map<Long, String[]> rows = new LinkedHashMap<>(); // id -> {content, topic}
             try (PreparedStatement ps = c.prepareStatement(
-                    "SELECT id, content, topic FROM questions" + where + " ORDER BY id DESC LIMIT ? OFFSET ?")) {
+                    "SELECT id, content, topic FROM questions" + where
+                            + " ORDER BY id DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY")) {
                 bindFilter(ps, keyword, like, topic);
-                ps.setInt(5, limit);
-                ps.setInt(6, offset);
+                ps.setInt(5, offset);
+                ps.setInt(6, limit);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) rows.put(rs.getLong(1), new String[]{rs.getString(2), rs.getString(3)});
                 }
@@ -155,12 +156,12 @@ public class QuestionDao {
 
     /** Câu hỏi có thuộc kỳ thi nào ở các trạng thái cho trước không. */
     public boolean usedInExam(long id, String... statuses) {
-        StringBuilder sql = new StringBuilder("SELECT 1 FROM exam_questions eq JOIN exams e ON e.id = eq.exam_id "
+        StringBuilder sql = new StringBuilder("SELECT TOP 1 1 FROM exam_questions eq JOIN exams e ON e.id = eq.exam_id "
                 + "WHERE eq.question_id = ?");
         if (statuses.length > 0) {
             sql.append(" AND e.status IN (").append(String.join(",", Collections.nCopies(statuses.length, "?"))).append(")");
         }
-        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql + " LIMIT 1")) {
+        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql.toString())) {
             ps.setLong(1, id);
             for (int i = 0; i < statuses.length; i++) ps.setString(i + 2, statuses[i]);
             try (ResultSet rs = ps.executeQuery()) {

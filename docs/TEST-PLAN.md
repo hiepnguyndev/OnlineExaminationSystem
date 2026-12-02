@@ -1,14 +1,15 @@
 # Kịch bản kiểm thử thủ công
 
 Chuẩn bị chung: `mvn clean install -DskipTests` một lần. Trên Windows, mở cmd và chạy `chcp 65001` để hiện tiếng Việt.
-Muốn làm lại từ đầu: tắt server, xóa `exam.db`, `exam.db-wal`, `exam.db-shm`.
+CSDL: SQL Server (xem README mục 4.1) hoặc `docker compose up -d` (mục 4.4).
+Muốn làm lại từ đầu: tắt server rồi `DROP DATABASE ExamDB` trong SSMS (hoặc `docker compose down -v`); lần chạy sau server tự tạo lại.
 
 ## Giai đoạn 1 — Cấu trúc & thiết kế
 
 | # | Bước | Kết quả mong đợi |
 |---|---|---|
 | 1.1 | `mvn clean package` tại thư mục gốc | `BUILD SUCCESS` cho 5 project (cha + 4 module); test `JsonCodecTest` pass |
-| 1.2 | Mở `exam-server/src/main/resources/db/schema.sql` bằng DB Browser for SQLite (Execute SQL) **2 lần** | Tạo đủ 9 bảng; lần chạy thứ 2 không lỗi (idempotent) |
+| 1.2 | Tạo database trống, mở `exam-server/src/main/resources/db/schema.sql` trong SSMS và chạy (F5) **2 lần** | Tạo đủ 9 bảng; lần chạy thứ 2 không lỗi (idempotent nhờ `IF OBJECT_ID ... IS NULL`) |
 | 1.3 | Trong DB Browser: chèn 2 dòng `attempts` cùng `(exam_id, student_id)` | Lỗi `UNIQUE constraint failed` |
 | 1.4 | Chèn `exams.status = 'ABC'` | Lỗi `CHECK constraint failed` |
 | 1.5 | Dán các khối Mermaid trong `docs/CLASS-DIAGRAM.md` vào mermaid.live | Sơ đồ hiển thị không lỗi cú pháp |
@@ -40,7 +41,7 @@ Server lần đầu chạy sẽ in `Đã tạo dữ liệu mẫu: admin/admin123
 | 2.13 | B: `join P101` (vào muộn) | B nhận đề ngay sau `JOIN_OK` (kỳ thi mẫu cho phép vào muộn) |
 | 2.14 | **Đóng hẳn cửa sổ A** (bấm X hoặc Ctrl+C) | S ghi `DISCONNECT ... SV001` |
 | 2.15 | Mở lại A: `login SV001 123456`, `join P101`, `list` | Đăng nhập được ngay (phiên cũ đã chết); `khôi phục 2 đáp án đã lưu`; `[x]` đúng câu 1, 2; đồng hồ tiếp tục đếm, **không** reset về 30:00 |
-| 2.16 | Mở `exam.db` bằng DB Browser, bảng `answers` | Có dòng câu 3 với `selected_option_id = NULL` (đã bỏ chọn); `event_logs` có đủ các sự kiện trên |
+| 2.16 | Mở database `ExamDB` bằng SSMS, bảng `answers` | Có dòng câu 3 với `selected_option_id = NULL` (đã bỏ chọn); `event_logs` có đủ các sự kiện trên |
 
 Kết quả chạy thử tự động (máy phát triển): 50 thí sinh đăng nhập + vào phòng + trả lời 10 câu đồng thời → 50/50 nhận đề, 500/500 ACK, 0 lỗi, ~2,2 giây.
 
@@ -48,7 +49,7 @@ Kết quả chạy thử tự động (máy phát triển): 50 thí sinh đăng 
 
 Chạy unit test: `mvn -pl exam-server -am test` → `GradingAndShuffleTest` (4 test) pass.
 
-Dùng lại 4 cửa sổ S, G, A, B như GĐ 2 (xóa `exam.db` để làm lại từ đầu).
+Dùng lại 4 cửa sổ S, G, A, B như GĐ 2 (xóa database `ExamDB` để làm lại từ đầu).
 
 | # | Cửa sổ: lệnh | Kết quả mong đợi |
 |---|---|---|
@@ -129,3 +130,19 @@ Kết quả chạy thử tự động (màn hình ảo Xvfb, server bật TLS, 1
 toàn bộ luồng 5.2–5.18 chạy đúng, ảnh chụp từng màn hình khớp mong đợi; bảng điểm xuất 7 dòng.
 50 thí sinh đồng thời qua TLS: kết nối + đăng nhập + vào phòng 2,3 giây, 500/500 đáp án được xác nhận trong ~1 giây, 50/50 nộp bài.
 Bắt gói qua proxy: không TLS lộ `admin123`, `123456`; có TLS không tìm thấy chuỗi nào. Chạy lại bài thử GĐ 3 và GĐ 4: đạt toàn bộ.
+
+## Chuyển sang SQL Server (sau GĐ 5)
+
+| # | Thao tác | Kết quả mong đợi |
+|---|---|---|
+| S.1 | Cấu hình `server.properties` đúng tài khoản SQL Server, chạy server lần đầu | In `Đã tạo database ExamDB`, `Đã tạo các bảng từ schema.sql`, `Đã tạo dữ liệu mẫu`; SSMS thấy 9 bảng |
+| S.2 | Chạy lại server | Không tạo lại bảng, dữ liệu cũ còn nguyên |
+| S.3 | Sai mật khẩu SQL Server / tắt dịch vụ SQL Server rồi chạy server | Server báo `Không kết nối được CSDL ...` kèm gợi ý kiểm tra và thoát |
+| S.4 | Trong SSMS: `SELECT full_name FROM students WHERE student_code = 'sv001'` | Tìm thấy (collation `Vietnamese_CI_AS` không phân biệt hoa thường); tên tiếng Việt hiển thị đúng |
+| S.5 | Làm lại các kịch bản GĐ 2–5 trên SQL Server | Kết quả như cũ |
+| S.6 | `docker compose up -d --build`, đợi `docker compose ps` báo `db` healthy | Server thi chạy, máy khác kết nối được cổng 5555 |
+
+Kết quả kiểm tra của người phát triển (không có SQL Server thật trong môi trường build):
+cú pháp T-SQL của `schema.sql` (11 câu lệnh) và 51 câu SQL trong mã nguồn được phân tích đạt bằng sqlglot (dialect T-SQL);
+chạy toàn bộ bài thử GĐ 3 (50 thí sinh) và GĐ 4 (rút mạng, kill server, khôi phục) trên H2 chế độ `MODE=MSSQLServer`: đạt hết,
+điểm 52 bài khớp 100% khi tính lại độc lập. **Cần chạy S.1–S.6 trên SQL Server thật.**

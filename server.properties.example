@@ -1,0 +1,12 @@
+# Đổi tên thành server.properties và đặt cạnh nơi chạy exam-server.jar
+server.port=5555
+
+# SQL Server. Database ExamDB được tự tạo nếu tài khoản có quyền CREATE DATABASE (vd. sa).
+# encrypt=true;trustServerCertificate=true: dùng được với SQL Server cài sẵn chứng chỉ tự ký (mặc định).
+db.url=jdbc:sqlserver://localhost:1433;databaseName=ExamDB;encrypt=true;trustServerCertificate=true
+db.user=sa
+db.password=Exam@12345
+
+# Mã hóa đường truyền tới client (bỏ trống tls.keystore = không mã hóa)
+tls.keystore=
+tls.password=changeit

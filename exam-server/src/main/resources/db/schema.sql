@@ -1,149 +1,177 @@
 -- =====================================================================
--- Lược đồ CSDL SQLite cho hệ thống thi trắc nghiệm
+-- Lược đồ CSDL SQL Server (T-SQL) cho hệ thống thi trắc nghiệm
 -- Quy ước:
---   * Thời gian lưu dạng INTEGER = epoch milliseconds (UTC) do SERVER sinh ra.
---   * Boolean lưu INTEGER 0/1.
---   * Script idempotent (IF NOT EXISTS) -> server chạy mỗi lần khởi động.
+--   * Thời gian lưu BIGINT = epoch milliseconds (UTC) do SERVER sinh ra.
+--   * Chuỗi dùng NVARCHAR để lưu đúng tiếng Việt (Unicode).
+--   * Cờ true/false dùng BIT (0/1).
+--   * Mỗi bảng được tạo trong khối IF OBJECT_ID(...) IS NULL -> chạy lại nhiều lần không lỗi.
+--   * Các khối ngăn cách bằng dòng GO (server tự tách khi chạy qua JDBC; cũng chạy được trong SSMS).
+--   * Không dùng ON DELETE CASCADE: hệ thống chỉ xóa mềm (questions.is_deleted), không xóa vật lý.
 -- =====================================================================
-
-PRAGMA foreign_keys = ON;
--- WAL cho phép đọc song song khi đang ghi (nhiều thí sinh auto-save cùng lúc)
-PRAGMA journal_mode = WAL;
 
 -- ---------------------------------------------------------------------
 -- 1. Tài khoản giám thị
 -- ---------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS admins (
-    id              INTEGER PRIMARY KEY AUTOINCREMENT,
-    username        TEXT    NOT NULL UNIQUE,
-    password_hash   TEXT    NOT NULL,          -- Base64(SHA-256 lặp nhiều vòng của salt+password)
-    salt            TEXT    NOT NULL,          -- Base64(16 byte ngẫu nhiên)
-    full_name       TEXT    NOT NULL,
-    created_at      INTEGER NOT NULL
-);
+IF OBJECT_ID(N'dbo.admins', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.admins (
+        id              BIGINT IDENTITY(1,1) PRIMARY KEY,
+        username        NVARCHAR(50)  NOT NULL UNIQUE,
+        password_hash   VARCHAR(100)  NOT NULL,     -- Base64(SHA-256 lặp nhiều vòng của salt+password)
+        salt            VARCHAR(50)   NOT NULL,     -- Base64(16 byte ngẫu nhiên)
+        full_name       NVARCHAR(100) NOT NULL,
+        created_at      BIGINT        NOT NULL
+    );
+END
+GO
 
 -- ---------------------------------------------------------------------
 -- 2. Thí sinh (đăng nhập bằng mã sinh viên + mật khẩu)
 -- ---------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS students (
-    id              INTEGER PRIMARY KEY AUTOINCREMENT,
-    student_code    TEXT    NOT NULL UNIQUE,   -- mã sinh viên, dùng làm tên đăng nhập
-    full_name       TEXT    NOT NULL,
-    class_name      TEXT,
-    password_hash   TEXT    NOT NULL,
-    salt            TEXT    NOT NULL,
-    created_at      INTEGER NOT NULL
-);
+IF OBJECT_ID(N'dbo.students', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.students (
+        id              BIGINT IDENTITY(1,1) PRIMARY KEY,
+        student_code    NVARCHAR(20)  NOT NULL UNIQUE,
+        full_name       NVARCHAR(100) NOT NULL,
+        class_name      NVARCHAR(50)  NULL,
+        password_hash   VARCHAR(100)  NOT NULL,
+        salt            VARCHAR(50)   NOT NULL,
+        created_at      BIGINT        NOT NULL
+    );
+END
+GO
 
 -- ---------------------------------------------------------------------
--- 3. Ngân hàng câu hỏi (1 đáp án đúng / câu)
---    Xóa mềm (is_deleted) để không làm hỏng các kỳ thi cũ đã dùng câu hỏi.
+-- 3. Ngân hàng câu hỏi (1 đáp án đúng / câu). Xóa mềm bằng is_deleted.
 -- ---------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS questions (
-    id              INTEGER PRIMARY KEY AUTOINCREMENT,
-    content         TEXT    NOT NULL,
-    topic           TEXT,                      -- chủ đề/chương (tùy chọn, để lọc)
-    is_deleted      INTEGER NOT NULL DEFAULT 0 CHECK (is_deleted IN (0,1)),
-    created_by      INTEGER REFERENCES admins(id),
-    created_at      INTEGER NOT NULL,
-    updated_at      INTEGER NOT NULL
-);
+IF OBJECT_ID(N'dbo.questions', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.questions (
+        id              BIGINT IDENTITY(1,1) PRIMARY KEY,
+        content         NVARCHAR(2000) NOT NULL,
+        topic           NVARCHAR(100)  NULL,
+        is_deleted      BIT            NOT NULL DEFAULT 0,
+        created_by      BIGINT         NULL REFERENCES dbo.admins(id),
+        created_at      BIGINT         NOT NULL,
+        updated_at      BIGINT         NOT NULL
+    );
+END
+GO
 
--- Mỗi phương án có ID riêng. Client chỉ thấy option_id + nội dung,
--- KHÔNG thấy is_correct -> xáo thứ tự thoải mái mà server vẫn chấm đúng.
-CREATE TABLE IF NOT EXISTS question_options (
-    id              INTEGER PRIMARY KEY AUTOINCREMENT,
-    question_id     INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
-    position        INTEGER NOT NULL,          -- thứ tự gốc: 0=A, 1=B, 2=C, 3=D
-    content         TEXT    NOT NULL,
-    is_correct      INTEGER NOT NULL DEFAULT 0 CHECK (is_correct IN (0,1)),
-    UNIQUE (question_id, position)
-);
-CREATE INDEX IF NOT EXISTS idx_options_question ON question_options(question_id);
+-- Mỗi phương án có ID riêng; client chỉ thấy option id + nội dung, KHÔNG thấy is_correct
+-- -> xáo thứ tự thoải mái mà server vẫn chấm đúng.
+IF OBJECT_ID(N'dbo.question_options', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.question_options (
+        id              BIGINT IDENTITY(1,1) PRIMARY KEY,
+        question_id     BIGINT         NOT NULL REFERENCES dbo.questions(id),
+        position        INT            NOT NULL,     -- thứ tự gốc: 0=A, 1=B, 2=C...
+        content         NVARCHAR(1000) NOT NULL,
+        is_correct      BIT            NOT NULL DEFAULT 0,
+        CONSTRAINT uq_option_position UNIQUE (question_id, position)
+    );
+END
+GO
 
 -- ---------------------------------------------------------------------
--- 4. Kỳ thi
---    status: DRAFT -> OPEN (thí sinh vào phòng chờ) -> RUNNING -> ENDED
+-- 4. Kỳ thi. status: DRAFT -> OPEN -> RUNNING -> ENDED
 --    ends_at là mốc kết thúc DUY NHẤT do server quản lý; gia hạn = cộng thêm vào ends_at.
 -- ---------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS exams (
-    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
-    name                TEXT    NOT NULL,
-    room_code           TEXT    NOT NULL UNIQUE,
-    duration_minutes    INTEGER NOT NULL CHECK (duration_minutes > 0),
-    question_count      INTEGER NOT NULL CHECK (question_count > 0),
-    shuffle_questions   INTEGER NOT NULL DEFAULT 1 CHECK (shuffle_questions IN (0,1)),
-    shuffle_options     INTEGER NOT NULL DEFAULT 1 CHECK (shuffle_options IN (0,1)),
-    allow_late_join     INTEGER NOT NULL DEFAULT 1 CHECK (allow_late_join IN (0,1)),
-    status              TEXT    NOT NULL DEFAULT 'DRAFT'
-                        CHECK (status IN ('DRAFT','OPEN','RUNNING','ENDED')),
-    started_at          INTEGER,               -- lúc giám thị bấm Bắt đầu
-    ends_at             INTEGER,               -- started_at + duration (+ gia hạn)
-    ended_at            INTEGER,               -- lúc thực sự kết thúc (hết giờ / kết thúc sớm)
-    created_by          INTEGER REFERENCES admins(id),
-    created_at          INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_exams_status ON exams(status);
+IF OBJECT_ID(N'dbo.exams', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.exams (
+        id                  BIGINT IDENTITY(1,1) PRIMARY KEY,
+        name                NVARCHAR(200) NOT NULL,
+        room_code           NVARCHAR(20)  NOT NULL UNIQUE,
+        duration_minutes    INT           NOT NULL CHECK (duration_minutes > 0),
+        question_count      INT           NOT NULL CHECK (question_count > 0),
+        shuffle_questions   BIT           NOT NULL DEFAULT 1,
+        shuffle_options     BIT           NOT NULL DEFAULT 1,
+        allow_late_join     BIT           NOT NULL DEFAULT 1,
+        status              VARCHAR(10)   NOT NULL DEFAULT 'DRAFT'
+                            CHECK (status IN ('DRAFT','OPEN','RUNNING','ENDED')),
+        started_at          BIGINT        NULL,
+        ends_at             BIGINT        NULL,
+        ended_at            BIGINT        NULL,
+        created_by          BIGINT        NULL REFERENCES dbo.admins(id),
+        created_at          BIGINT        NOT NULL
+    );
+    CREATE INDEX idx_exams_status ON dbo.exams(status);
+END
+GO
 
--- Bộ câu hỏi CỐ ĐỊNH của kỳ thi (rút ngẫu nhiên từ ngân hàng khi tạo kỳ thi).
--- Mọi thí sinh cùng bộ câu, chỉ khác thứ tự.
-CREATE TABLE IF NOT EXISTS exam_questions (
-    exam_id         INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
-    question_id     INTEGER NOT NULL REFERENCES questions(id),
-    order_no        INTEGER NOT NULL,          -- thứ tự gốc (khi tắt xáo đề)
-    PRIMARY KEY (exam_id, question_id)
-);
+-- Bộ câu hỏi CỐ ĐỊNH của kỳ thi (rút ngẫu nhiên khi tạo kỳ thi); mọi thí sinh cùng bộ, khác thứ tự.
+IF OBJECT_ID(N'dbo.exam_questions', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.exam_questions (
+        exam_id         BIGINT NOT NULL REFERENCES dbo.exams(id),
+        question_id     BIGINT NOT NULL REFERENCES dbo.questions(id),
+        order_no        INT    NOT NULL,
+        CONSTRAINT pk_exam_questions PRIMARY KEY (exam_id, question_id)
+    );
+END
+GO
 
 -- ---------------------------------------------------------------------
--- 5. Lượt thi của từng thí sinh trong một kỳ thi
---    status: WAITING (đã vào phòng, chờ bắt đầu) -> IN_PROGRESS -> SUBMITTED | AUTO_SUBMITTED
+-- 5. Lượt thi của từng thí sinh
+--    status: WAITING -> IN_PROGRESS -> SUBMITTED | AUTO_SUBMITTED
 --    question_order / option_order lưu JSON để vào lại vẫn thấy ĐÚNG thứ tự cũ.
 -- ---------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS attempts (
-    id              INTEGER PRIMARY KEY AUTOINCREMENT,
-    exam_id         INTEGER NOT NULL REFERENCES exams(id) ON DELETE CASCADE,
-    student_id      INTEGER NOT NULL REFERENCES students(id),
-    status          TEXT    NOT NULL DEFAULT 'WAITING'
-                    CHECK (status IN ('WAITING','IN_PROGRESS','SUBMITTED','AUTO_SUBMITTED')),
-    question_order  TEXT,                      -- JSON: [12, 5, 33, ...]
-    option_order    TEXT,                      -- JSON: {"12":[47,45,48,46], ...}
-    joined_at       INTEGER NOT NULL,
-    started_at      INTEGER,                   -- lúc thí sinh nhận đề (vào muộn thì > exams.started_at)
-    submitted_at    INTEGER,
-    correct_count   INTEGER,
-    total_questions INTEGER,
-    score           REAL,                      -- thang 10, làm tròn 2 chữ số
-    UNIQUE (exam_id, student_id)               -- mỗi thí sinh chỉ có 1 lượt / kỳ thi
-);
-CREATE INDEX IF NOT EXISTS idx_attempts_exam ON attempts(exam_id);
+IF OBJECT_ID(N'dbo.attempts', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.attempts (
+        id              BIGINT IDENTITY(1,1) PRIMARY KEY,
+        exam_id         BIGINT        NOT NULL REFERENCES dbo.exams(id),
+        student_id      BIGINT        NOT NULL REFERENCES dbo.students(id),
+        status          VARCHAR(20)   NOT NULL DEFAULT 'WAITING'
+                        CHECK (status IN ('WAITING','IN_PROGRESS','SUBMITTED','AUTO_SUBMITTED')),
+        question_order  NVARCHAR(MAX) NULL,          -- JSON: [12, 5, 33, ...]
+        option_order    NVARCHAR(MAX) NULL,          -- JSON: {"12":[47,45,48,46], ...}
+        joined_at       BIGINT        NOT NULL,
+        started_at      BIGINT        NULL,
+        submitted_at    BIGINT        NULL,
+        correct_count   INT           NULL,
+        total_questions INT           NULL,
+        score           FLOAT         NULL,          -- thang 10, làm tròn 2 chữ số
+        CONSTRAINT uq_attempt UNIQUE (exam_id, student_id)   -- mỗi thí sinh chỉ có 1 lượt / kỳ thi
+    );
+END
+GO
 
 -- ---------------------------------------------------------------------
--- 6. Đáp án đã chọn (auto-save: UPSERT mỗi lần thí sinh chọn/đổi)
---    Lưu option_id chứ KHÔNG lưu chữ cái A/B/C/D -> xáo đáp án không ảnh hưởng chấm.
+-- 6. Đáp án (auto-save: cập nhật mỗi lần thí sinh chọn/đổi).
+--    Lưu option id chứ KHÔNG lưu chữ A/B/C/D -> xáo đáp án không ảnh hưởng chấm.
 -- ---------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS answers (
-    attempt_id          INTEGER NOT NULL REFERENCES attempts(id) ON DELETE CASCADE,
-    question_id         INTEGER NOT NULL REFERENCES questions(id),
-    selected_option_id  INTEGER REFERENCES question_options(id),   -- NULL = bỏ chọn
-    flagged             INTEGER NOT NULL DEFAULT 0 CHECK (flagged IN (0,1)),
-    updated_at          INTEGER NOT NULL,
-    PRIMARY KEY (attempt_id, question_id)
-);
+IF OBJECT_ID(N'dbo.answers', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.answers (
+        attempt_id          BIGINT NOT NULL REFERENCES dbo.attempts(id),
+        question_id         BIGINT NOT NULL REFERENCES dbo.questions(id),
+        selected_option_id  BIGINT NULL REFERENCES dbo.question_options(id),   -- NULL = bỏ chọn
+        flagged             BIT    NOT NULL DEFAULT 0,
+        updated_at          BIGINT NOT NULL,
+        CONSTRAINT pk_answers PRIMARY KEY (attempt_id, question_id)
+    );
+END
+GO
 
 -- ---------------------------------------------------------------------
--- 7. Nhật ký sự kiện
---    event_type: LOGIN, LOGIN_REJECTED, LOGOUT, JOIN_ROOM, DISCONNECT, RECONNECT,
---                FOCUS_LOST, FOCUS_GAINED, SUBMIT, AUTO_SUBMIT,
---                EXAM_OPEN, EXAM_START, EXAM_END, EXAM_EXTEND, SERVER_RECOVERY
+-- 7. Nhật ký sự kiện: LOGIN, LOGIN_REJECTED, LOGOUT, JOIN_ROOM, DISCONNECT, RECONNECT, KICKED,
+--    FOCUS_LOST, FOCUS_GAINED, SUBMIT, AUTO_SUBMIT, EXAM_*, QUESTION_*, TLS_REJECTED, SERVER_RECOVERY...
 -- ---------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS event_logs (
-    id              INTEGER PRIMARY KEY AUTOINCREMENT,
-    exam_id         INTEGER REFERENCES exams(id),
-    actor_type      TEXT    NOT NULL CHECK (actor_type IN ('ADMIN','STUDENT','SYSTEM')),
-    actor_id        TEXT,                      -- username hoặc mã sinh viên
-    event_type      TEXT    NOT NULL,
-    detail          TEXT,                      -- JSON/ghi chú tự do
-    ip_address      TEXT,
-    created_at      INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_logs_exam_time ON event_logs(exam_id, created_at);
+IF OBJECT_ID(N'dbo.event_logs', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.event_logs (
+        id              BIGINT IDENTITY(1,1) PRIMARY KEY,
+        exam_id         BIGINT         NULL REFERENCES dbo.exams(id),
+        actor_type      VARCHAR(10)    NOT NULL CHECK (actor_type IN ('ADMIN','STUDENT','SYSTEM')),
+        actor_id        NVARCHAR(50)   NULL,
+        event_type      VARCHAR(30)    NOT NULL,
+        detail          NVARCHAR(1000) NULL,
+        ip_address      VARCHAR(45)    NULL,
+        created_at      BIGINT         NOT NULL
+    );
+    CREATE INDEX idx_logs_exam_time ON dbo.event_logs(exam_id, created_at);
+END
+GO

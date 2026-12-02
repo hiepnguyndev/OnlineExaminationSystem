@@ -23,20 +23,31 @@ import vn.ltm.exam.server.service.QuestionService;
 import vn.ltm.exam.server.service.RecoveryService;
 import vn.ltm.exam.server.session.SessionManager;
 
+import java.sql.SQLException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Khởi động server: java -jar exam-server.jar [port=5555] [db=exam.db]
+ * Khởi động server: java -jar exam-server.jar [port=5555] [--tls ...] [--db-url ... --db-user ... --db-pass ...]
+ * (hoặc khai báo trong server.properties – xem ServerConfig)
  * Thứ tự: CSDL -> dữ liệu mẫu -> các thành phần -> đăng ký handler -> mở cổng.
  */
 public class ServerMain {
     public static void main(String[] args) throws Exception {
         ServerConfig config = ServerConfig.fromArgs(args);
 
-        Database db = new Database(config.dbPath());
-        db.initSchema();
+        Database db = new Database(config.dbUrl(), config.dbUser(), config.dbPassword());
+        try {
+            db.ensureDatabaseExists();               // SQL Server: tạo database ExamDB nếu chưa có
+            if (db.initSchema()) Console.OUT.println("[Server] Đã tạo các bảng từ schema.sql");
+        } catch (SQLException e) {
+            Console.ERR.println("[Server] Không kết nối được CSDL " + config.dbUrlForLog() + "\n  -> " + e.getMessage()
+                    + "\n  Kiểm tra: SQL Server đã chạy, bật TCP/IP cổng 1433, đúng tài khoản trong server.properties");
+            db.close();
+            System.exit(1);
+            return;
+        }
         if (new DataSeeder(db).seedIfEmpty()) {
             Console.OUT.println("[Server] Đã tạo dữ liệu mẫu: admin/admin123, SV001..SV060/123456, phòng P101");
         }
@@ -72,9 +83,10 @@ public class ServerMain {
             server.shutdown();
             scheduler.shutdownNow();
             logger.close();
+            db.close();
         }, "shutdown"));
 
-        logger.system("SERVER_START", "db=" + config.dbPath().toAbsolutePath());
+        logger.system("SERVER_START", "db=" + config.dbUrlForLog());
         new RecoveryService(exams, rooms, logger).recover();   // khôi phục kỳ thi dở dang (nếu có)
         heartbeat.start(scheduler);
         server.start();

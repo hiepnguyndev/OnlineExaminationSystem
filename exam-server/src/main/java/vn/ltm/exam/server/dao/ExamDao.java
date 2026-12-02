@@ -141,13 +141,13 @@ public class ExamDao {
                 }
             }
             try (PreparedStatement pick = c.prepareStatement(
-                         "SELECT id FROM questions WHERE is_deleted = 0 AND (? IS NULL OR topic = ?) "
-                                 + "ORDER BY RANDOM() LIMIT ?");
+                         "SELECT TOP (?) id FROM questions WHERE is_deleted = 0 AND (? IS NULL OR topic = ?) "
+                                 + "ORDER BY NEWID()");                 // NEWID(): thứ tự ngẫu nhiên trong SQL Server
                  PreparedStatement ins = c.prepareStatement(
                          "INSERT INTO exam_questions(exam_id, question_id, order_no) VALUES (?,?,?)")) {
-                pick.setString(1, topic);
+                pick.setInt(1, questionCount);
                 pick.setString(2, topic);
-                pick.setInt(3, questionCount);
+                pick.setString(3, topic);
                 int order = 0;
                 try (ResultSet rs = pick.executeQuery()) {
                     while (rs.next()) {

@@ -265,7 +265,7 @@ Server: timer tới endsAt → EXAM_ENDED (TIME_UP) cho cả phòng
 
 | Mục | Cách làm |
 |---|---|
-| Bật trên server | `java -jar exam-server.jar 5555 exam.db --tls server.p12 changeit` → `SSLServerSocket`, chỉ cho phép TLSv1.3/TLSv1.2 |
+| Bật trên server | `java -jar exam-server.jar 5555 --tls server.p12 changeit` → `SSLServerSocket`, chỉ cho phép TLSv1.3/TLSv1.2 |
 | Bật trên client | `--tls client-truststore.p12 changeit` hoặc file `client.properties` (`tls.truststore`, `tls.password`) |
 | Tạo chứng chỉ | `scripts/gen-cert.sh <IP server>` (hoặc `.bat`) → `server.p12` (khóa riêng, chỉ để trên server) và `client-truststore.p12` (chép cho mọi client) |
 | Mô hình tin cậy | Chứng chỉ tự ký được **ghim** trong truststore của client: client chỉ chấp nhận đúng server phòng thi; máy giả mạo không có khóa riêng bị từ chối ở bước bắt tay |

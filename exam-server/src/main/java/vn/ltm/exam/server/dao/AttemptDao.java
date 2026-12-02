@@ -11,6 +11,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -44,19 +45,18 @@ public class AttemptDao {
     }
 
     /**
-     * Tạo lượt thi WAITING. "ON CONFLICT DO NOTHING" + UNIQUE(exam_id, student_id) đảm bảo
-     * dù 2 luồng cùng tạo thì vẫn chỉ có 1 bản ghi.
+     * Tạo lượt thi WAITING. Ràng buộc UNIQUE(exam_id, student_id) đảm bảo dù 2 luồng cùng tạo
+     * thì vẫn chỉ có 1 bản ghi: luồng chậm hơn gặp lỗi trùng khóa -> bỏ qua và đọc bản ghi đã có.
      */
     public AttemptRow create(long examId, long studentId, long now) {
-        String sql = "INSERT INTO attempts(exam_id, student_id, status, joined_at) VALUES (?, ?, 'WAITING', ?) "
-                + "ON CONFLICT(exam_id, student_id) DO NOTHING";
+        String sql = "INSERT INTO attempts(exam_id, student_id, status, joined_at) VALUES (?, ?, 'WAITING', ?)";
         try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, examId);
             ps.setLong(2, studentId);
             ps.setLong(3, now);
             ps.executeUpdate();
         } catch (SQLException e) {
-            throw new DataAccessException(e);
+            if (!Database.isDuplicateKey(e)) throw new DataAccessException(e);
         }
         return find(examId, studentId).orElseThrow();
     }
@@ -76,20 +76,15 @@ public class AttemptDao {
         }
     }
 
-    /** Auto-save: chọn/đổi/bỏ chọn đáp án (UPSERT), giữ nguyên cờ đánh dấu. */
+    /**
+     * Auto-save: chọn/đổi/bỏ chọn đáp án, giữ nguyên cờ đánh dấu.
+     * "Upsert" kiểu UPDATE trước, chưa có dòng thì INSERT – chạy được trên mọi CSDL.
+     * Không có tranh chấp vì ExamRoom đã tuần tự hóa mọi thao tác của cùng một bài làm (synchronized).
+     */
     public void upsertAnswer(long attemptId, long questionId, Long optionId, long now) {
-        String sql = "INSERT INTO answers(attempt_id, question_id, selected_option_id, flagged, updated_at) "
-                + "VALUES (?, ?, ?, 0, ?) ON CONFLICT(attempt_id, question_id) DO UPDATE SET "
-                + "selected_option_id = excluded.selected_option_id, updated_at = excluded.updated_at";
-        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setLong(1, attemptId);
-            ps.setLong(2, questionId);
-            ps.setObject(3, optionId); // null -> NULL
-            ps.setLong(4, now);
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            throw new DataAccessException(e);
-        }
+        upsert("UPDATE answers SET selected_option_id = ?, updated_at = ? WHERE attempt_id = ? AND question_id = ?",
+                "INSERT INTO answers(selected_option_id, updated_at, attempt_id, question_id, flagged) VALUES (?, ?, ?, ?, 0)",
+                optionId, now, attemptId, questionId);
     }
 
     /** Các lượt thi đang làm dở của kỳ thi (dùng khi tự nộp hàng loạt). */
@@ -204,17 +199,39 @@ public class AttemptDao {
 
     /** Đánh dấu / bỏ đánh dấu câu hỏi, giữ nguyên đáp án đã chọn. */
     public void upsertFlag(long attemptId, long questionId, boolean flagged, long now) {
-        String sql = "INSERT INTO answers(attempt_id, question_id, selected_option_id, flagged, updated_at) "
-                + "VALUES (?, ?, NULL, ?, ?) ON CONFLICT(attempt_id, question_id) DO UPDATE SET "
-                + "flagged = excluded.flagged, updated_at = excluded.updated_at";
-        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setLong(1, attemptId);
-            ps.setLong(2, questionId);
-            ps.setInt(3, flagged ? 1 : 0);
-            ps.setLong(4, now);
-            ps.executeUpdate();
+        upsert("UPDATE answers SET flagged = ?, updated_at = ? WHERE attempt_id = ? AND question_id = ?",
+                "INSERT INTO answers(flagged, updated_at, attempt_id, question_id, selected_option_id) VALUES (?, ?, ?, ?, NULL)",
+                flagged ? 1 : 0, now, attemptId, questionId);
+    }
+
+    /**
+     * UPDATE với 4 tham số (giá trị, updated_at, attempt_id, question_id); không có dòng nào thì INSERT
+     * với cùng 4 tham số theo cùng thứ tự. Gặp lỗi trùng khóa khi INSERT (hiếm) thì UPDATE lại.
+     */
+    private void upsert(String updateSql, String insertSql, Object value, long now, long attemptId, long questionId) {
+        try (Connection c = db.getConnection()) {
+            if (run(c, updateSql, value, now, attemptId, questionId) > 0) return;
+            try {
+                run(c, insertSql, value, now, attemptId, questionId);
+            } catch (SQLException e) {
+                if (!Database.isDuplicateKey(e)) throw e;
+                run(c, updateSql, value, now, attemptId, questionId);
+            }
         } catch (SQLException e) {
             throw new DataAccessException(e);
+        }
+    }
+
+    private static int run(Connection c, String sql, Object value, long now, long attemptId, long questionId)
+            throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            if (value == null) ps.setNull(1, Types.BIGINT);
+            else if (value instanceof Long l) ps.setLong(1, l);
+            else ps.setInt(1, (Integer) value);
+            ps.setLong(2, now);
+            ps.setLong(3, attemptId);
+            ps.setLong(4, questionId);
+            return ps.executeUpdate();
         }
     }
 

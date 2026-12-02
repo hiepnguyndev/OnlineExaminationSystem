@@ -1,73 +1,144 @@
 package vn.ltm.exam.server.db;
 
-import org.sqlite.SQLiteConfig;
+import vn.ltm.exam.common.util.Console;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * Cấp kết nối JDBC tới SQLite.
+ * Cấp kết nối JDBC tới SQL Server.
  *
- * Chiến lược đa luồng: MỖI thao tác mở một Connection riêng (try-with-resources) thay vì
- * dùng chung 1 Connection giữa các luồng. Kèm theo:
- *  - journal_mode=WAL (đặt trong schema.sql): người đọc không chặn người ghi.
- *  - busy_timeout=5000: khi 2 luồng cùng ghi, luồng sau chờ tối đa 5s thay vì lỗi ngay.
- *  - transaction IMMEDIATE: transaction xin khóa ghi ngay từ BEGIN, tránh lỗi SQLITE_BUSY
- *    khi nâng cấp từ khóa đọc lên khóa ghi giữa chừng.
+ * Chiến lược đa luồng:
+ *  - Dùng ConnectionPool (tối đa POOL_SIZE kết nối) – mỗi thao tác mượn 1 kết nối rồi trả lại
+ *    (try-with-resources), không chia sẻ 1 Connection giữa nhiều luồng.
+ *  - Database được tạo với READ_COMMITTED_SNAPSHOT ON: người đọc không bị chặn bởi người đang ghi
+ *    (nhiều thí sinh lưu đáp án trong khi giám thị xem bảng điểm).
+ *  - Transaction bị SQL Server chọn làm "nạn nhân deadlock" (lỗi 1205) được tự chạy lại tối đa 3 lần.
  */
-public class Database {
-    private final String url;
-    private final SQLiteConfig config;
+public class Database implements AutoCloseable {
+    public static final int POOL_SIZE = 20;
+    private static final int DEADLOCK_ERROR = 1205;
+    private static final int MAX_TX_ATTEMPTS = 3;
+    private static final Pattern DB_NAME = Pattern.compile("(?i)databaseName=([^;]+)");
 
-    public Database(Path file) {
-        this.url = "jdbc:sqlite:" + file.toAbsolutePath();
-        this.config = new SQLiteConfig();
-        config.enforceForeignKeys(true);
-        config.setBusyTimeout(5000);
-        config.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
-        config.setEncoding(SQLiteConfig.Encoding.UTF8);
+    private final String url;
+    private final String user;
+    private final String password;
+    private final ConnectionPool pool;
+
+    public Database(String url, String user, String password) {
+        this.url = url;
+        this.user = user;
+        this.password = password;
+        this.pool = new ConnectionPool(url, user, password, POOL_SIZE);
     }
 
     public Connection getConnection() throws SQLException {
-        return config.createConnection(url);
+        return pool.borrow();
     }
 
-    /** Chạy schema.sql (idempotent) mỗi lần server khởi động. */
-    public void initSchema() throws IOException, SQLException {
-        String sql;
-        try (InputStream is = Database.class.getResourceAsStream("/db/schema.sql")) {
-            if (is == null) throw new IOException("Không tìm thấy /db/schema.sql trong classpath");
-            sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+    /**
+     * SQL Server: nếu database trong URL (databaseName=ExamDB) chưa tồn tại thì tạo mới,
+     * collation Vietnamese_CI_AS (so sánh/sắp xếp tiếng Việt đúng, không phân biệt hoa thường).
+     * Cần quyền CREATE DATABASE (vd. tài khoản sa); nếu không có quyền, hãy tạo database bằng tay.
+     */
+    public void ensureDatabaseExists() throws SQLException {
+        if (!url.startsWith("jdbc:sqlserver:")) return;
+        Matcher m = DB_NAME.matcher(url);
+        if (!m.find()) return;
+        String name = m.group(1).trim();
+        if (!name.matches("[A-Za-z0-9_]+")) throw new SQLException("Tên database không hợp lệ: " + name);
+        String masterUrl = m.replaceFirst("databaseName=master");
+        try (Connection c = DriverManager.getConnection(masterUrl, user, password);
+             Statement st = c.createStatement()) {
+            try (ResultSet rs = st.executeQuery("SELECT DB_ID(N'" + name + "')")) {
+                rs.next();
+                if (rs.getObject(1) != null) return;
+            }
+            st.execute("CREATE DATABASE [" + name + "] COLLATE Vietnamese_CI_AS");
+            st.execute("ALTER DATABASE [" + name + "] SET READ_COMMITTED_SNAPSHOT ON");
+            Console.OUT.println("[Server] Đã tạo database " + name);
         }
-        // Bỏ chú thích "-- ..." rồi tách theo ';' (schema không có ';' trong chuỗi ký tự)
-        String noComments = sql.replaceAll("--[^\\n]*", "");
+    }
+
+    /**
+     * Tạo bảng từ schema.sql nếu CSDL còn trống. Script gồm nhiều "batch" T-SQL ngăn cách bằng dòng GO
+     * (GO là lệnh của công cụ như SSMS/sqlcmd, không phải SQL, nên phải tự tách trước khi gửi qua JDBC).
+     * @return true nếu vừa tạo bảng
+     */
+    public boolean initSchema() throws IOException, SQLException {
         try (Connection c = getConnection(); Statement st = c.createStatement()) {
-            for (String stmt : noComments.split(";")) {
-                if (!stmt.isBlank()) st.execute(stmt.trim());
+            try (ResultSet rs = st.executeQuery(
+                    "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE UPPER(TABLE_NAME) = 'ADMINS'")) {
+                rs.next();
+                if (rs.getInt(1) > 0) return false;       // đã có lược đồ
+            }
+            String sql;
+            try (InputStream is = Database.class.getResourceAsStream("/db/schema.sql")) {
+                if (is == null) throw new IOException("Không tìm thấy /db/schema.sql trong classpath");
+                sql = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+            }
+            for (String batch : sql.split("(?im)^\\s*GO\\s*$")) {
+                if (!batch.replaceAll("--[^\\n]*", "").isBlank()) st.execute(batch);
+            }
+            return true;
+        }
+    }
+
+    /** Thực thi một khối công việc trong 1 transaction; lỗi thì rollback; deadlock thì thử lại. */
+    public <T> T inTransaction(SqlFunction<Connection, T> work) {
+        for (int attempt = 1; ; attempt++) {
+            try (Connection c = getConnection()) {
+                c.setAutoCommit(false);
+                try {
+                    T result = work.apply(c);
+                    c.commit();
+                    return result;
+                } catch (SQLException | RuntimeException e) {
+                    c.rollback();
+                    throw e;
+                } finally {
+                    c.setAutoCommit(true);
+                }
+            } catch (SQLException e) {
+                if (isDeadlock(e) && attempt < MAX_TX_ATTEMPTS) {
+                    sleepQuietly(20L * attempt);
+                    continue;
+                }
+                throw new DataAccessException(e);
             }
         }
     }
 
-    /** Thực thi một khối công việc trong 1 transaction; lỗi thì rollback. */
-    public <T> T inTransaction(SqlFunction<Connection, T> work) {
-        try (Connection c = getConnection()) {
-            c.setAutoCommit(false);
-            try {
-                T result = work.apply(c);
-                c.commit();
-                return result;
-            } catch (SQLException | RuntimeException e) {
-                c.rollback();
-                throw e;
-            }
-        } catch (SQLException e) {
-            throw new DataAccessException(e);
+    /** Lỗi vi phạm khóa chính / UNIQUE (SQL Server 2627, 2601; chuẩn SQLState lớp 23). */
+    public static boolean isDuplicateKey(SQLException e) {
+        return e.getErrorCode() == 2627 || e.getErrorCode() == 2601
+                || (e.getSQLState() != null && e.getSQLState().startsWith("23"));
+    }
+
+    private static boolean isDeadlock(SQLException e) {
+        return e.getErrorCode() == DEADLOCK_ERROR || "40001".equals(e.getSQLState());
+    }
+
+    private static void sleepQuietly(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
         }
+    }
+
+    @Override
+    public void close() {
+        pool.close();
     }
 
     @FunctionalInterface

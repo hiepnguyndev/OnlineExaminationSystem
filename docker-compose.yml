@@ -1,0 +1,51 @@
+# Chạy server thi + SQL Server bằng một lệnh:
+#   1. cp .env.example .env   (đổi mật khẩu SQL Server nếu muốn)
+#   2. docker compose up -d --build
+#   3. Máy thí sinh/giám thị kết nối tới <IP máy này>:5555
+# Xem log:  docker compose logs -f exam-server        Dừng: docker compose down
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: exam-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+      MSSQL_PID: Express
+    ports:
+      - "1433:1433"            # mở để xem dữ liệu bằng SSMS / Azure Data Studio (có thể bỏ)
+    volumes:
+      - mssql-data:/var/opt/mssql   # dữ liệu được giữ lại khi tắt/xóa container
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  exam-server:
+    build: .
+    container_name: exam-server
+    depends_on:
+      db:
+        condition: service_healthy   # chờ SQL Server sẵn sàng rồi mới chạy server thi
+    ports:
+      - "5555:5555"
+    command:
+      - "5555"
+      - "--db-url"
+      - "jdbc:sqlserver://db:1433;databaseName=ExamDB;encrypt=true;trustServerCertificate=true"
+      - "--db-user"
+      - "sa"
+      - "--db-pass"
+      - "${MSSQL_SA_PASSWORD}"
+      # Bật TLS: tạo chứng chỉ bằng scripts/gen-cert, bỏ dấu # ở 3 dòng dưới và ở mục volumes
+      # - "--tls"
+      # - "/certs/server.p12"
+      # - "changeit"
+    # volumes:
+    #   - ./certs:/certs:ro
+    restart: unless-stopped
+
+volumes:
+  mssql-data:

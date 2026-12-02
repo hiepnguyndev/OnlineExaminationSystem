@@ -1,0 +1,8 @@
+.git
+**/target
+*.p12
+*.cer
+.env
+client.properties
+server.properties
+docs

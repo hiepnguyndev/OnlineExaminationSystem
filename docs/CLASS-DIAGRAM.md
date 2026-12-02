@@ -23,7 +23,8 @@ flowchart LR
         MR --> SVC[Services]
         SVC --> RM[ExamRoomManager<br/>ConcurrentHashMap]
         SVC --> DAO[DAO / JDBC]
-        DAO --> DB[(SQLite)]
+        DAO --> POOL[ConnectionPool]
+        POOL --> DB[(SQL Server)]
     end
 ```
 
@@ -254,7 +255,7 @@ Dữ liệu dùng chung & cách bảo vệ:
 - `ExamRoom`: `ReentrantLock` cho các thao tác đổi trạng thái (start/extend/finish/join), `endsAt` là `volatile`.
 - `AttemptState.answers`: `ConcurrentHashMap`; nộp bài dùng `UPDATE ... WHERE status='IN_PROGRESS'` nên chỉ một luồng thắng (tự nộp vs nộp tay cùng lúc).
 - `ClientHandler.send()`: `synchronized` để luồng scheduler và luồng xử lý không ghi xen nhau.
-- SQLite: mỗi thao tác mở `Connection` riêng, bật WAL + `busy_timeout=5000`.
+- SQL Server: `ConnectionPool` (tối đa 20 kết nối, `BlockingQueue` + `AtomicInteger`), mỗi thao tác mượn rồi trả kết nối; database bật `READ_COMMITTED_SNAPSHOT` (đọc không bị chặn bởi ghi); transaction gặp deadlock (lỗi 1205) được chạy lại tối đa 3 lần.
 
 ## 4. exam-client / exam-admin
 

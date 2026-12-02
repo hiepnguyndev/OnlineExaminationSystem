@@ -10,3 +10,5 @@ logs/
 *.p12
 *.cer
 client.properties
+server.properties
+.env
