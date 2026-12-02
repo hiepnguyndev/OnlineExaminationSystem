@@ -1,0 +1,276 @@
+# Giao thức truyền thông (TCP + JSON, mỗi thông điệp một dòng)
+
+## 1. Quy ước chung
+
+| Mục | Quy ước |
+|---|---|
+| Kết nối | TCP, cổng mặc định `5555`. Tùy chọn bọc TLS 1.2/1.3 (`SSLServerSocket`/`SSLSocket`, xem mục 8); định dạng thông điệp không đổi. |
+| Mã hóa ký tự | UTF-8 |
+| Framing | Mỗi thông điệp là **một dòng JSON** kết thúc bằng `\n` (ký tự xuống dòng trong nội dung được JSON escape thành `\\n`). Đọc bằng `LineConnection.readLine()` có giới hạn 4 triệu ký tự/dòng (chống client gửi rác, vẫn đủ cho file CSV vài nghìn câu). |
+| Phong bì | `{"type": "...", "reqId": "...", "ts": 1764636000000, "data": {...}}` |
+| `reqId` | Client tự sinh (`c-1`, `c-2`…). Server chép lại vào phản hồi. Thông điệp server tự đẩy (push) có `reqId = null`. |
+| Thời gian | Epoch milliseconds. **Chỉ thời gian server có giá trị**; `ts` của client chỉ để log. |
+| ID | `questionId`, `optionId` là ID trong CSDL. Client không bao giờ thấy đáp án đúng. |
+| Lỗi | `ERROR` với `data = {"code": "<ErrorCode>", "message": "<mô tả tiếng Việt>"}` |
+| Ghi socket | Mỗi kết nối có **một luồng ghi duy nhất** (hoặc `send()` được `synchronized`) để các thông điệp push không chen lẫn nhau. |
+
+Trong các ví dụ dưới đây, phần `ts` được lược bớt cho gọn.
+
+## 2. Thông điệp chung
+
+### LOGIN (C→S) → LOGIN_OK | ERROR
+```json
+{"type":"LOGIN","reqId":"c-1","data":{"role":"STUDENT","username":"SV001","password":"123456"}}
+```
+```json
+{"type":"LOGIN_OK","reqId":"c-1","data":{"role":"STUDENT","username":"SV001","fullName":"Nguyễn Văn A","serverTime":1764636000000}}
+```
+Lỗi có thể gặp: `INVALID_CREDENTIALS`, `ALREADY_LOGGED_IN`.
+```json
+{"type":"ERROR","reqId":"c-1","data":{"code":"ALREADY_LOGGED_IN","message":"Tài khoản đang đăng nhập ở máy khác"}}
+```
+Giám thị dùng cùng lệnh với `"role":"ADMIN"`.
+
+### PING (C→S) / PONG (S→C) — heartbeat
+Client gửi `PING` mỗi **5 giây**. Server cập nhật `lastSeen` khi nhận **bất kỳ** thông điệp nào.
+```json
+{"type":"PING","reqId":"c-17","data":{}}
+{"type":"PONG","reqId":"c-17","data":{"serverTime":1764636005000}}
+```
+- Server: quá **15 giây** không nhận gì → coi là mất kết nối, đóng socket, đánh dấu offline, ghi log `DISCONNECT`.
+- Client: quá 15 giây không nhận `PONG` → tự đóng và kết nối lại (GĐ 4).
+
+### LOGOUT (C→S)
+```json
+{"type":"LOGOUT","reqId":"c-30","data":{}}
+```
+Server đóng phiên. Lượt thi (nếu có) **không** bị nộp; thí sinh có thể vào lại.
+
+### KICKED (S→C push)
+```json
+{"type":"KICKED","reqId":null,"data":{"reason":"HEARTBEAT_TIMEOUT","message":"Mất kết nối quá 15 giây"}}
+```
+
+## 3. Thí sinh
+
+### JOIN_ROOM (C→S) → JOIN_OK | ERROR
+```json
+{"type":"JOIN_ROOM","reqId":"c-2","data":{"roomCode":"P101"}}
+```
+```json
+{"type":"JOIN_OK","reqId":"c-2","data":{
+  "examId":3,"examName":"Giữa kỳ Lập trình mạng","status":"OPEN",
+  "durationMinutes":30,"questionCount":20,"attemptStatus":"WAITING"}}
+```
+- `status = OPEN` → thí sinh chờ; server sẽ đẩy `EXAM_STARTED` khi giám thị bấm Bắt đầu.
+- `status = RUNNING` (vào muộn hoặc vào lại) → server gửi `JOIN_OK` rồi **ngay sau đó** `EXAM_STARTED`.
+- Lỗi: `ROOM_NOT_FOUND`, `LATE_JOIN_DENIED` (đã bắt đầu, kỳ thi cấu hình không cho vào muộn, và thí sinh chưa từng vào), `ALREADY_SUBMITTED`.
+
+> JOIN_OK **không chứa câu hỏi** → đáp ứng yêu cầu "không gửi đề trước giờ thi".
+
+### EXAM_STARTED (S→C push) — đề thi riêng của thí sinh
+Gửi khi bắt đầu, khi vào muộn, và khi **vào lại sau rớt mạng** (kèm đáp án + đánh dấu đã lưu).
+```json
+{"type":"EXAM_STARTED","reqId":null,"data":{
+  "examId":3,"serverTime":1764636060000,"endsAt":1764637860000,
+  "questions":[
+    {"questionId":12,"content":"Lớp nào dùng để lắng nghe kết nối TCP phía server?",
+     "options":[{"optionId":47,"content":"DatagramSocket"},
+                {"optionId":45,"content":"ServerSocket"},
+                {"optionId":48,"content":"URLConnection"},
+                {"optionId":46,"content":"Socket"}]},
+    {"questionId":5,"content":"Cổng mặc định của HTTP là?",
+     "options":[{"optionId":18,"content":"80"},{"optionId":19,"content":"21"},
+                {"optionId":17,"content":"443"},{"optionId":20,"content":"25"}]}
+  ],
+  "answers":{"12":45},
+  "flagged":[5]}}
+```
+- Thứ tự `questions` và `options` đã được xáo **riêng cho thí sinh** và lưu trong `attempts.question_order/option_order`, nên vào lại sẽ thấy đúng thứ tự cũ.
+- Client hiển thị nhãn A/B/C/D theo **vị trí trong mảng**, nhưng gửi lên `optionId`.
+- Đồng hồ: `còn lại = endsAt - serverTime`; client đếm lùi cục bộ và hiệu chỉnh khi nhận `TIME_SYNC`.
+
+### ANSWER (C→S) → ANSWER_ACK | ERROR — auto-save
+Gửi ngay khi chọn/đổi đáp án. `optionId = null` nghĩa là bỏ chọn.
+```json
+{"type":"ANSWER","reqId":"c-5","data":{"questionId":12,"optionId":45}}
+{"type":"ANSWER_ACK","reqId":"c-5","data":{"questionId":12,"optionId":45,"savedAt":1764636123000}}
+```
+Lỗi: `EXAM_NOT_RUNNING` (sau `endsAt`), `ALREADY_SUBMITTED`, `INVALID_ANSWER` (câu/phương án không thuộc đề của thí sinh).
+Client chỉ coi câu là "đã lưu" khi nhận ACK; chưa ACK thì gửi lại sau khi kết nối lại.
+
+### FLAG (C→S) → FLAG_ACK
+```json
+{"type":"FLAG","reqId":"c-6","data":{"questionId":5,"flagged":true}}
+{"type":"FLAG_ACK","reqId":"c-6","data":{"questionId":5,"flagged":true}}
+```
+
+### SUBMIT (C→S) → SUBMIT_OK
+```json
+{"type":"SUBMIT","reqId":"c-40","data":{}}
+{"type":"SUBMIT_OK","reqId":"c-40","data":{
+  "auto":false,"submittedAt":1764637500000,"correctCount":17,"totalQuestions":20,"score":8.5}}
+```
+Khi hết giờ, server **tự nộp** và đẩy `SUBMIT_OK` với `"auto":true`, `reqId:null`.
+Nộp hai lần → lần sau nhận `ERROR ALREADY_SUBMITTED` (server dùng `UPDATE ... WHERE status='IN_PROGRESS'` nên chỉ chấm đúng một lần).
+
+### TIME_SYNC (S→C push)
+Gửi mỗi 10 giây và **ngay lập tức** khi giám thị gia hạn.
+```json
+{"type":"TIME_SYNC","reqId":null,"data":{"serverTime":1764636500000,"endsAt":1764638160000,"reason":"EXTENDED"}}
+```
+`reason`: `PERIODIC` | `EXTENDED`.
+
+### EXAM_ENDED (S→C push)
+```json
+{"type":"EXAM_ENDED","reqId":null,"data":{"reason":"TIME_UP"}}
+```
+`reason`: `TIME_UP` | `ENDED_BY_PROCTOR`. Nếu thí sinh chưa nộp, server tự nộp và gửi tiếp `SUBMIT_OK` (`auto:true`).
+
+### FOCUS_EVENT (C→S) — không cần phản hồi
+```json
+{"type":"FOCUS_EVENT","reqId":"c-22","data":{"focused":false}}
+```
+Server ghi log `FOCUS_LOST`/`FOCUS_GAINED` và tăng bộ đếm hiển thị cho giám thị.
+
+## 4. Giám thị — ngân hàng câu hỏi
+
+### QUESTION_LIST → QUESTION_LIST_RESULT
+```json
+{"type":"QUESTION_LIST","reqId":"a-3","data":{"keyword":"socket","topic":null,"page":1,"pageSize":50}}
+```
+```json
+{"type":"QUESTION_LIST_RESULT","reqId":"a-3","data":{"total":1,"items":[
+  {"questionId":12,"content":"Lớp nào dùng để lắng nghe kết nối TCP phía server?","topic":"TCP",
+   "options":[{"optionId":45,"content":"ServerSocket","correct":true},
+              {"optionId":46,"content":"Socket","correct":false},
+              {"optionId":47,"content":"DatagramSocket","correct":false},
+              {"optionId":48,"content":"URLConnection","correct":false}]}]}}
+```
+Chỉ phiên `ADMIN` mới thấy trường `correct`.
+
+### QUESTION_CREATE / QUESTION_UPDATE / QUESTION_DELETE → QUESTION_SAVED
+```json
+{"type":"QUESTION_CREATE","reqId":"a-4","data":{"content":"Cổng mặc định của HTTP là?","topic":"HTTP",
+  "options":["80","21","443","25"],"correctIndex":0}}
+{"type":"QUESTION_UPDATE","reqId":"a-5","data":{"questionId":5,"content":"Cổng mặc định của HTTP là?","topic":"HTTP",
+  "options":["80","21","443","25"],"correctIndex":0}}
+{"type":"QUESTION_DELETE","reqId":"a-6","data":{"questionId":5}}
+{"type":"QUESTION_SAVED","reqId":"a-4","data":{"questionId":5,"action":"CREATED"}}
+```
+Ràng buộc: 2–6 phương án, đúng một đáp án đúng. Xóa = xóa mềm. Sửa câu hỏi đang thuộc kỳ thi `RUNNING` → `INVALID_STATE`.
+
+### QUESTION_IMPORT_CSV → QUESTION_IMPORT_RESULT
+Admin đọc file, gửi **nội dung** lên; server phân tích và lưu trong một transaction.
+```json
+{"type":"QUESTION_IMPORT_CSV","reqId":"a-7","data":{"csv":"content,topic,A,B,C,D,correct\n\"1+1=?\",Toán,1,2,3,4,B\n"}}
+{"type":"QUESTION_IMPORT_RESULT","reqId":"a-7","data":{"imported":1,"errors":[]}}
+```
+Định dạng CSV: `content,topic,A,B,C,D,correct` (UTF-8, có dòng tiêu đề, `correct` là A–D). Dòng lỗi được báo `{"line":5,"message":"Thiếu đáp án đúng"}` và bỏ qua.
+
+## 5. Giám thị — kỳ thi
+
+### EXAM_CREATE → EXAM_UPDATED
+```json
+{"type":"EXAM_CREATE","reqId":"a-10","data":{"name":"Giữa kỳ Lập trình mạng","roomCode":"P101",
+  "durationMinutes":30,"questionCount":20,"shuffleQuestions":true,"shuffleOptions":true,
+  "allowLateJoin":true,"topic":null}}
+```
+Server rút ngẫu nhiên `questionCount` câu từ ngân hàng (lọc theo `topic` nếu có) vào `exam_questions`.
+Lỗi: `VALIDATION_FAILED` (trùng mã phòng, không đủ câu hỏi…).
+
+### EXAM_LIST → EXAM_LIST_RESULT
+```json
+{"type":"EXAM_LIST","reqId":"a-11","data":{}}
+{"type":"EXAM_LIST_RESULT","reqId":"a-11","data":{"items":[
+  {"examId":3,"name":"Giữa kỳ Lập trình mạng","roomCode":"P101","status":"OPEN",
+   "durationMinutes":30,"questionCount":20,"startedAt":null,"endsAt":null}]}}
+```
+
+### EXAM_OPEN / EXAM_START / EXAM_END / EXAM_EXTEND → EXAM_UPDATED
+```json
+{"type":"EXAM_OPEN","reqId":"a-12","data":{"examId":3}}
+{"type":"EXAM_START","reqId":"a-13","data":{"examId":3}}
+{"type":"EXAM_EXTEND","reqId":"a-14","data":{"examId":3,"extraMinutes":5}}
+{"type":"EXAM_END","reqId":"a-15","data":{"examId":3}}
+```
+```json
+{"type":"EXAM_UPDATED","reqId":"a-14","data":{"examId":3,"status":"RUNNING",
+  "startedAt":1764636060000,"endsAt":1764638160000,"serverTime":1764636500000}}
+```
+Chuyển trạng thái hợp lệ: `DRAFT→OPEN→RUNNING→ENDED`. Sai thứ tự → `INVALID_STATE`.
+
+## 6. Giám thị — theo dõi & kết quả
+
+### MONITOR_SUBSCRIBE → MONITOR_SNAPSHOT, sau đó MONITOR_UPDATE (push)
+```json
+{"type":"MONITOR_SUBSCRIBE","reqId":"a-20","data":{"examId":3}}
+```
+```json
+{"type":"MONITOR_SNAPSHOT","reqId":"a-20","data":{"examId":3,"examName":"Giữa kỳ Lập trình mạng","status":"RUNNING",
+  "endsAt":1764638160000,"serverTime":1764636500000,
+  "students":[
+    {"studentCode":"SV001","fullName":"Nguyễn Văn A","online":true,"attemptStatus":"IN_PROGRESS",
+     "answered":12,"total":20,"flagged":2,"focusLost":1,"score":null},
+    {"studentCode":"SV002","fullName":"Trần Thị B","online":false,"attemptStatus":"IN_PROGRESS",
+     "answered":5,"total":20,"flagged":0,"focusLost":0,"score":null}]}}
+```
+```json
+{"type":"MONITOR_UPDATE","reqId":null,"data":{"examId":3,"student":
+  {"studentCode":"SV002","fullName":"Trần Thị B","online":true,"attemptStatus":"IN_PROGRESS",
+   "answered":6,"total":20,"flagged":0,"focusLost":0,"score":null}}}
+```
+Để tránh quá tải khi 50 thí sinh cùng thao tác, server **gộp** cập nhật và đẩy tối đa 1 lần/giây cho mỗi thí sinh.
+
+### RESULTS_GET → RESULTS
+```json
+{"type":"RESULTS_GET","reqId":"a-30","data":{"examId":3}}
+{"type":"RESULTS","reqId":"a-30","data":{"examId":3,"examName":"Giữa kỳ Lập trình mạng","rows":[
+  {"studentCode":"SV001","fullName":"Nguyễn Văn A","className":"D21CQCN01",
+   "attemptStatus":"SUBMITTED","correctCount":17,"totalQuestions":20,"score":8.5,"submittedAt":1764637500000}]}}
+```
+Ứng dụng giám thị ghi `rows` ra file CSV (UTF-8 có BOM để Excel đọc đúng tiếng Việt).
+
+## 7. Luồng tiêu biểu
+
+**Thi bình thường**
+```
+Thí sinh                         Server                          Giám thị
+LOGIN ─────────────────────────▶ LOGIN_OK
+JOIN_ROOM "P101" ──────────────▶ JOIN_OK (status OPEN)
+                                 ◀───────────────────────────── EXAM_START
+◀───────────── EXAM_STARTED (đề riêng, endsAt)  ──────────────▶ EXAM_UPDATED
+ANSWER q12=45 ─────────────────▶ ANSWER_ACK                  ─▶ MONITOR_UPDATE
+PING (mỗi 5s) ─────────────────▶ PONG
+◀───────────── TIME_SYNC (mỗi 10s)
+SUBMIT ────────────────────────▶ SUBMIT_OK                   ─▶ MONITOR_UPDATE
+```
+
+**Rớt mạng rồi vào lại**
+```
+(socket đứt / 15s không PING) ─▶ server: offline, log DISCONNECT, lượt thi vẫn IN_PROGRESS
+LOGIN ─────────────────────────▶ LOGIN_OK          (phiên cũ đã chết nên không bị ALREADY_LOGGED_IN)
+JOIN_ROOM "P101" ──────────────▶ JOIN_OK (RUNNING, attemptStatus IN_PROGRESS)
+◀───────────── EXAM_STARTED (đúng thứ tự cũ + answers + flagged + endsAt cũ), log RECONNECT
+```
+
+**Hết giờ**
+```
+Server: timer tới endsAt → EXAM_ENDED (TIME_UP) cho cả phòng
+        → chấm + cập nhật mọi lượt IN_PROGRESS trong 1 transaction (AUTO_SUBMITTED)
+        → SUBMIT_OK (auto:true) cho từng thí sinh đang online
+```
+
+## 8. Mã hóa đường truyền (TLS)
+
+| Mục | Cách làm |
+|---|---|
+| Bật trên server | `java -jar exam-server.jar 5555 exam.db --tls server.p12 changeit` → `SSLServerSocket`, chỉ cho phép TLSv1.3/TLSv1.2 |
+| Bật trên client | `--tls client-truststore.p12 changeit` hoặc file `client.properties` (`tls.truststore`, `tls.password`) |
+| Tạo chứng chỉ | `scripts/gen-cert.sh <IP server>` (hoặc `.bat`) → `server.p12` (khóa riêng, chỉ để trên server) và `client-truststore.p12` (chép cho mọi client) |
+| Mô hình tin cậy | Chứng chỉ tự ký được **ghim** trong truststore của client: client chỉ chấp nhận đúng server phòng thi; máy giả mạo không có khóa riêng bị từ chối ở bước bắt tay |
+| Bắt tay | Client: bắt tay ngay khi kết nối (timeout 5 s), lỗi chứng chỉ báo ngay cho người dùng. Server: bắt tay ở lần đọc đầu trên luồng của `ClientHandler`, không chặn vòng `accept()`; thất bại được ghi log `TLS_REJECTED` |
+| Lẫn kiểu | Client thường nối vào server TLS (hoặc ngược lại) → kết nối bị đóng ngay, client báo "server có bật TLS mà client chưa cấu hình?" |
+
+Kiểm chứng (proxy nghe lén giữa client và server, đăng nhập `admin/admin123` và `SV042/123456`):
+không TLS thấy nguyên văn `admin123`, `123456`, `SV042`, `LOGIN`; có TLS không tìm thấy chuỗi nào trong 7.871 byte bắt được.

@@ -1,0 +1,6 @@
+# Đổi tên file thành client.properties và đặt cạnh nơi chạy client/giám thị.
+server.host=192.168.1.10
+server.port=5555
+# Bỏ trống tls.truststore để kết nối không mã hóa
+tls.truststore=client-truststore.p12
+tls.password=changeit

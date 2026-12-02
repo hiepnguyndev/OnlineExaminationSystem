@@ -1,0 +1,83 @@
+package vn.ltm.exam.server.handler;
+
+import vn.ltm.exam.common.dto.Dtos.AnswerAck;
+import vn.ltm.exam.common.dto.Dtos.AnswerRequest;
+import vn.ltm.exam.common.dto.Dtos.FlagRequest;
+import vn.ltm.exam.common.dto.Dtos.FocusEvent;
+import vn.ltm.exam.common.dto.Dtos.JoinRoomRequest;
+import vn.ltm.exam.common.protocol.ErrorCode;
+import vn.ltm.exam.common.protocol.Message;
+import vn.ltm.exam.common.protocol.MessageType;
+import vn.ltm.exam.server.ServerContext;
+import vn.ltm.exam.server.handler.MessageRouter.Access;
+import vn.ltm.exam.server.net.ClientHandler;
+import vn.ltm.exam.server.room.ExamRoom;
+import vn.ltm.exam.server.session.Session;
+
+/** JOIN_ROOM, ANSWER, FLAG, SUBMIT, FOCUS_EVENT (thí sinh) */
+public class StudentExamHandler {
+    private final ServerContext ctx;
+
+    public StudentExamHandler(ServerContext ctx) {
+        this.ctx = ctx;
+    }
+
+    public void register(MessageRouter router) {
+        router.register(MessageType.JOIN_ROOM, Access.STUDENT, this::joinRoom);
+        router.register(MessageType.ANSWER, Access.STUDENT, this::answer);
+        router.register(MessageType.SUBMIT, Access.STUDENT, this::submit);
+        router.register(MessageType.FLAG, Access.STUDENT, this::flag);
+        router.register(MessageType.FOCUS_EVENT, Access.STUDENT, this::focus);
+    }
+
+    private void flag(ClientHandler client, Message msg) {
+        FlagRequest req = msg.dataAs(FlagRequest.class);
+        if (req.questionId() == null || req.flagged() == null) {
+            throw new ApiException(ErrorCode.BAD_REQUEST, "Cần questionId và flagged");
+        }
+        Session s = client.session();
+        client.send(MessageType.FLAG_ACK, msg.getReqId(),
+                currentRoom(s).flag(s.username(), req.questionId(), req.flagged()));
+    }
+
+    /** Không phản hồi (theo PROTOCOL.md) – chỉ ghi log và báo giám thị. */
+    private void focus(ClientHandler client, Message msg) {
+        FocusEvent ev = msg.dataAs(FocusEvent.class);
+        if (ev.focused() == null) throw new ApiException(ErrorCode.BAD_REQUEST, "Thiếu focused");
+        Session s = client.session();
+        currentRoom(s).focus(s.username(), ev.focused(), client.remoteIp());
+    }
+
+    private void submit(ClientHandler client, Message msg) {
+        Session s = client.session();
+        client.send(MessageType.SUBMIT_OK, msg.getReqId(), currentRoom(s).submit(s.username()));
+    }
+
+    private ExamRoom currentRoom(Session s) {
+        ExamRoom room = s.examId() == null ? null : ctx.rooms().getIfLoaded(s.examId());
+        if (room == null) throw new ApiException(ErrorCode.INVALID_STATE, "Bạn chưa vào phòng thi");
+        return room;
+    }
+
+    private void joinRoom(ClientHandler client, Message msg) {
+        JoinRoomRequest req = msg.dataAs(JoinRoomRequest.class);
+        if (req.roomCode() == null || req.roomCode().isBlank()) {
+            throw new ApiException(ErrorCode.BAD_REQUEST, "Thiếu mã phòng");
+        }
+        Session s = client.session();
+        ExamRoom room = ctx.rooms().findByRoomCode(req.roomCode().trim().toUpperCase())
+                .orElseThrow(() -> new ApiException(ErrorCode.ROOM_NOT_FOUND, "Không tìm thấy phòng " + req.roomCode()));
+        if (s.examId() != null && s.examId() != room.examId()) {
+            throw new ApiException(ErrorCode.INVALID_STATE, "Bạn đang ở một phòng thi khác");
+        }
+        room.join(s, client, msg.getReqId()); // room tự gửi JOIN_OK (+ EXAM_STARTED nếu đang thi)
+    }
+
+    private void answer(ClientHandler client, Message msg) {
+        AnswerRequest req = msg.dataAs(AnswerRequest.class);
+        if (req.questionId() == null) throw new ApiException(ErrorCode.BAD_REQUEST, "Thiếu questionId");
+        Session s = client.session();
+        AnswerAck ack = currentRoom(s).answer(s.username(), req.questionId(), req.optionId());
+        client.send(MessageType.ANSWER_ACK, msg.getReqId(), ack);
+    }
+}

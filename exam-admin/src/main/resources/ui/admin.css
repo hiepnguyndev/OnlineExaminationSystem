@@ -1,0 +1,28 @@
+/* Giao diện giám thị */
+.root {
+    -fx-font-family: "Segoe UI", "Noto Sans", "DejaVu Sans", sans-serif;
+    -fx-font-size: 13px;
+    -fx-background-color: #f5f7fb;
+}
+.title { -fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1f3a68; }
+.h2 { -fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #1f3a68; }
+.muted { -fx-text-fill: #6b7280; }
+.ok { -fx-text-fill: #15803d; -fx-font-weight: bold; }
+.warn { -fx-text-fill: #c2410c; -fx-font-weight: bold; }
+.error { -fx-text-fill: #b91c1c; }
+.button { -fx-background-radius: 5; -fx-cursor: hand; }
+.button.primary { -fx-background-color: #2563eb; -fx-text-fill: white; -fx-font-weight: bold; }
+.button.primary:disabled { -fx-opacity: 0.45; }
+.button.danger { -fx-background-color: #dc2626; -fx-text-fill: white; -fx-font-weight: bold; }
+.button.danger:disabled { -fx-opacity: 0.45; }
+.clock { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #1f3a68;
+         -fx-font-family: "DejaVu Sans Mono", monospace; }
+.statusbar { -fx-background-color: #1f3a68; }
+.statusbar .label { -fx-text-fill: white; }
+.tab-pane .tab { -fx-padding: 4 14 4 14; }
+.table-row-cell.row-offline { -fx-background-color: #fee2e2; }
+.table-row-cell.row-done { -fx-background-color: #dcfce7; }
+.table-row-cell.row-focus { -fx-background-color: #ffedd5; }
+.table-row-cell.row-offline:selected, .table-row-cell.row-done:selected, .table-row-cell.row-focus:selected {
+    -fx-background-color: #93c5fd;
+}
