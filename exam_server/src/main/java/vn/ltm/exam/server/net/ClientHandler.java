@@ -5,6 +5,7 @@ import vn.ltm.exam.common.dto.Dtos.ErrorData;
 import vn.ltm.exam.common.dto.Dtos.Kicked;
 import vn.ltm.exam.common.model.Enums.Role;
 import vn.ltm.exam.common.net.LineConnection;
+import vn.ltm.exam.common.net.MessageChannel;
 import vn.ltm.exam.common.protocol.ErrorCode;
 import vn.ltm.exam.common.protocol.JsonCodec;
 import vn.ltm.exam.common.protocol.Message;
@@ -19,16 +20,19 @@ import java.net.Socket;
 
 /**
  * Phục vụ MỘT kết nối client, chạy trên một luồng của ExecutorService.
- * Vòng lặp: đọc 1 dòng -> giải mã JSON -> MessageRouter.dispatch.
+ * Đường truyền là socket TCP (ứng dụng JavaFX) hoặc WebSocket (trình duyệt) – cùng một giao thức JSON,
+ * ClientHandler chỉ làm việc với MessageChannel nên không phân biệt hai loại.
+ * Vòng lặp: đọc 1 thông điệp -> giải mã JSON -> MessageRouter.dispatch.
  * Khi kết nối đứt (EOF/IOException) thì dọn dẹp phiên và đánh dấu thí sinh offline.
  */
 public class ClientHandler implements Runnable {
-    private final Socket socket;
+    private final Socket socket;              // null khi kết nối đến từ WebSocket
+    private final MessageChannel preset;      // kênh dựng sẵn (WebSocket); null khi dùng socket TCP
     private final ServerContext ctx;
     private final Role allowedRole;
     private final String remoteIp;
     private int loginFailures;
-    private LineConnection conn;
+    private volatile MessageChannel conn;
     private volatile Session session;
     private volatile boolean alive = true;
     private volatile boolean loggedOut;
@@ -37,16 +41,26 @@ public class ClientHandler implements Runnable {
 
     /** @param allowedRole vai trò duy nhất được đăng nhập qua cổng mà kết nối này đi vào */
     public ClientHandler(Socket socket, ServerContext ctx, Role allowedRole) {
+        this(socket, null, ctx, allowedRole, socket.getInetAddress().getHostAddress());
+    }
+
+    /** Kết nối qua kênh dựng sẵn (WebSocket). */
+    public ClientHandler(MessageChannel channel, String remoteIp, ServerContext ctx, Role allowedRole) {
+        this(null, channel, ctx, allowedRole, remoteIp);
+    }
+
+    private ClientHandler(Socket socket, MessageChannel preset, ServerContext ctx, Role allowedRole, String remoteIp) {
         this.socket = socket;
+        this.preset = preset;
         this.ctx = ctx;
         this.allowedRole = allowedRole;
-        this.remoteIp = socket.getInetAddress().getHostAddress();
+        this.remoteIp = remoteIp;
     }
 
     @Override
     public void run() {
         ctx.heartbeat().register(this);
-        try (LineConnection c = new LineConnection(socket)) {
+        try (MessageChannel c = preset != null ? preset : new LineConnection(socket)) {
             this.conn = c;
             String line;
             while ((line = c.readLine()) != null) {
@@ -92,7 +106,7 @@ public class ClientHandler implements Runnable {
 
     /** Gửi thông điệp; lỗi ghi (client đã chết) chỉ đóng kết nối, không ném ra ngoài. */
     public void send(Message msg) {
-        LineConnection c = conn;
+        MessageChannel c = conn;
         if (c == null || !alive) return;
         try {
             c.send(msg);
@@ -114,7 +128,7 @@ public class ClientHandler implements Runnable {
         // Lưới an toàn: nếu chính lệnh ghi KICKED bị nghẽn (socket đầy), luồng khác sẽ đóng socket sau 1 giây,
         // làm lệnh ghi đó ném IOException -> luồng heartbeat không bao giờ bị treo quá 1 giây.
         ctx.scheduler().schedule(this::close, 1, java.util.concurrent.TimeUnit.SECONDS);
-        LineConnection c = conn;
+        MessageChannel c = conn;
         if (c != null && alive) {
             try {
                 c.trySend(Message.of(MessageType.KICKED, null, new Kicked(reason, message)), 200);
@@ -137,8 +151,9 @@ public class ClientHandler implements Runnable {
 
     public void close() {
         alive = false;
-        LineConnection c = conn;
+        MessageChannel c = conn;
         if (c != null) c.close();
+        else if (preset != null) preset.close();
         else {
             try { socket.close(); } catch (IOException ignored) { }
         }

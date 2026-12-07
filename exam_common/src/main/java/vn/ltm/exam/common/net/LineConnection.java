@@ -5,7 +5,6 @@ import vn.ltm.exam.common.protocol.Message;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
-import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
@@ -25,7 +24,7 @@ import java.util.concurrent.locks.ReentrantLock;
  *  - trySend(): như send() nhưng chỉ chờ khóa trong thời gian giới hạn – dùng khi KHÔNG được phép bị treo
  *    (vd. luồng heartbeat báo KICKED cho một client có thể đang làm nghẽn socket).
  */
-public class LineConnection implements Closeable {
+public class LineConnection implements MessageChannel {
     /**
      * Giới hạn 1 dòng ~4 triệu ký tự: đủ cho file CSV vài nghìn câu hỏi,
      * đồng thời chống client gửi dữ liệu rác không có '\n' làm tràn bộ nhớ.
@@ -48,6 +47,7 @@ public class LineConnection implements Closeable {
      * Đọc một dòng (không kèm '\n'). Trả về null khi đầu kia đóng kết nối.
      * Tự cài thay cho BufferedReader.readLine() để có giới hạn độ dài.
      */
+    @Override
     public String readLine() throws IOException {
         StringBuilder sb = new StringBuilder(256);
         int c;
@@ -66,6 +66,7 @@ public class LineConnection implements Closeable {
     }
 
     /** Gửi 1 thông điệp = 1 dòng JSON + '\n', flush ngay. */
+    @Override
     public void send(Message msg) throws IOException {
         writeLock.lock();
         try {
@@ -76,6 +77,7 @@ public class LineConnection implements Closeable {
     }
 
     /** @return false nếu không lấy được khóa ghi trong timeoutMs (có luồng khác đang bị nghẽn khi ghi). */
+    @Override
     public boolean trySend(Message msg, long timeoutMs) throws IOException {
         try {
             if (!writeLock.tryLock(timeoutMs, TimeUnit.MILLISECONDS)) return false;
@@ -98,10 +100,12 @@ public class LineConnection implements Closeable {
         out.flush();
     }
 
+    @Override
     public boolean isClosed() {
         return closed || socket.isClosed();
     }
 
+    @Override
     public String remoteAddress() {
         return socket.getInetAddress() != null ? socket.getInetAddress().getHostAddress() : "?";
     }

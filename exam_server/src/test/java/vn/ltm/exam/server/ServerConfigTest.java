@@ -42,4 +42,13 @@ class ServerConfigTest {
         assertThrows(IllegalArgumentException.class,
                 () -> ServerConfig.fromSources(new String[]{"--admin-port", "1702"}, Map.of()));
     }
+
+    @Test
+    void webPortDefaultsTo8080CanBeDisabledAndMustNotClash() {
+        assertEquals(8080, ServerConfig.fromSources(new String[0], Map.of()).webPort());
+        assertEquals(0, ServerConfig.fromSources(new String[]{"--web-port", "0"}, Map.of()).webPort());
+        assertEquals(9000, ServerConfig.fromSources(new String[0], Map.of("WEB_PORT", "9000")).webPort());
+        assertThrows(IllegalArgumentException.class,
+                () -> ServerConfig.fromSources(new String[]{"--web-port", "2009"}, Map.of()));
+    }
 }

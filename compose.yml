@@ -3,7 +3,8 @@
 #   - hoặc trong Docker Desktop: mở thư mục này, chạy "docker compose up -d --build"
 # Cấu hình (mật khẩu...) đặt trong file .env (sao chép từ .env.example); không có .env vẫn chạy với mặc định.
 #
-# Cổng mở ra mạng LAN:  2203 = quản trị   1702 = giám thị   2009 = thí sinh
+# Cổng mở ra mạng LAN:  2203 = quản trị   1702 = giám thị   2009 = thí sinh (ứng dụng JavaFX)
+#                       80 = trang web thí sinh (trình duyệt, không cần cài gì): http://student.ngdhiep-fithau.id.vn
 # Tên miền (mỗi loại client một tên miền, cùng trỏ về IP LAN của máy chạy Docker):
 #   admin.ngdhiep-fithau.id.vn -> 2203,  proctor.ngdhiep-fithau.id.vn -> 1702,  student.ngdhiep-fithau.id.vn -> 2009
 # Xem log:  docker compose logs -f exam_server        Dừng: docker compose down
@@ -37,6 +38,7 @@ services:
       ADMIN_PORT: 2203
       PROCTOR_PORT: 1702
       STUDENT_PORT: 2009
+      WEB_PORT: 8080                                  # cổng web TRONG container (ra ngoài là WEB_HOST_PORT, mặc định 80)
       DB_URL: jdbc:sqlserver://db:1433;databaseName=ExamDB;encrypt=true;trustServerCertificate=true
       DB_USER: sa
       DB_PASSWORD: ${MSSQL_SA_PASSWORD:-Exam@12345}
@@ -47,6 +49,7 @@ services:
       - "2203:2203"
       - "1702:1702"
       - "2009:2009"
+      - "${WEB_HOST_PORT:-80}:8080"   # trang web + WebSocket cho thí sinh, giám thị, quản trị; đổi WEB_HOST_PORT trong .env nếu cổng 80 đã bị chiếm
     volumes:
       - ./certs:/certs:ro      # (tùy chọn) đặt fullchain.pem + privkey.pem vào ./certs để bật TLS; thư mục trống = không mã hóa
     restart: unless-stopped

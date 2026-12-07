@@ -28,5 +28,5 @@ WORKDIR /app
 COPY --from=build /src/exam_server/target/exam_server.jar /app/exam_server.jar
 COPY docker/entrypoint.sh /app/entrypoint.sh
 RUN sed -i 's/\r$//' /app/entrypoint.sh && chmod +x /app/entrypoint.sh
-EXPOSE 2203 1702 2009
+EXPOSE 2203 1702 2009 8080
 ENTRYPOINT ["/app/entrypoint.sh"]

@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản lý thi trắc nghiệm</title>
+<style>
+  :root {
+    --bg: #f4f6fa; --card: #fff; --ink: #1d2433; --muted: #6b7384; --line: #dde2ec;
+    --brand: #1f6feb; --ok: #1a8f4c; --warn: #c77700; --bad: #d1343a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  .hidden { display: none !important; }
+  h1 { font-size: 1.35rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
+  h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
+  .muted { color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.1rem 1.25rem; margin-bottom: 1rem; }
+  label { display: block; font-weight: 600; margin: .75rem 0 .25rem; }
+  input[type=text], input[type=password], input[type=number], textarea, select {
+    width: 100%; padding: .5rem .65rem; font: inherit; border: 1px solid var(--line); border-radius: 8px; background: #fff;
+  }
+  textarea { resize: vertical; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--brand); border-color: var(--brand); }
+  button { font: inherit; cursor: pointer; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink); padding: .4rem .8rem; }
+  button:hover:not(:disabled) { border-color: var(--brand); }
+  button:disabled { opacity: .55; cursor: default; }
+  button.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+  button.danger { color: var(--bad); border-color: #f0b9bb; }
+  button.sm { padding: .15rem .55rem; font-size: .88rem; }
+  .row { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; }
+  .row > div { flex: 1 1 140px; min-width: 120px; }
+  .row > .fit { flex: 0 0 auto; min-width: 0; }
+  .check { display: inline-flex; align-items: center; gap: .4rem; font-weight: 400; margin: .5rem 1rem .25rem 0; }
+  .check input { width: auto; }
+  .msg { margin-top: 1rem; padding: .6rem .75rem; border-radius: 8px; background: #fdecec; color: #8a1c20; display: none; }
+  .msg.show { display: block; }
+
+  /* Đăng nhập */
+  #screen-login { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+  #screen-login .card { width: 100%; max-width: 400px; margin: 0; }
+  .full { width: 100%; margin-top: 1.25rem; padding: .6rem; }
+
+  /* Khung chính */
+  .topbar { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--line);
+            display: flex; align-items: center; gap: 1rem; padding: .5rem 1rem; flex-wrap: wrap; }
+  .topbar .who { flex: 1; font-weight: 600; }
+  nav { display: flex; gap: .25rem; flex-wrap: wrap; padding: .5rem 1rem 0; background: #fff; border-bottom: 1px solid var(--line); }
+  nav button { border: none; border-bottom: 3px solid transparent; border-radius: 0; background: none; padding: .55rem .9rem; }
+  nav button.on { border-bottom-color: var(--brand); color: var(--brand); font-weight: 600; }
+  main { max-width: 1250px; margin: 0 auto; padding: 1rem; }
+  .tablewrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; background: #fff; }
+  th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: #f0f3f9; font-size: .88rem; white-space: nowrap; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td .act { display: flex; flex-wrap: wrap; gap: .3rem; }
+  tr.sel td { background: #eef3ff; }
+  .badge { display: inline-block; padding: .05rem .5rem; border-radius: 999px; font-size: .82rem; background: #eef0f5; }
+  .badge.ok { background: #e6f5ec; color: var(--ok); }
+  .badge.warn { background: #fff3d6; color: #7a5200; }
+  .badge.bad { background: #fdecec; color: var(--bad); }
+  .badge.run { background: #eef3ff; color: var(--brand); }
+  .dot { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; background: #b5bbc9; margin-right: .35rem; }
+  .dot.on { background: var(--ok); }
+  .clock { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.3rem; color: var(--brand); }
+  .feed { max-height: 320px; overflow: auto; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+  .feed div { padding: .3rem .6rem; border-bottom: 1px solid var(--line); font-size: .9rem; }
+  .feed .FOCUS_LOST, .feed .DISCONNECT { color: var(--bad); }
+  .feed .RECONNECT, .feed .FOCUS_GAINED { color: var(--ok); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 800px) { .grid2 { grid-template-columns: 1fr; } }
+  .q { border: 1px solid var(--line); border-radius: 10px; padding: .6rem .8rem; margin-bottom: .6rem; background: #fff; }
+  .q .opt { padding-left: 1rem; }
+  .q .opt.correct { color: var(--ok); font-weight: 600; }
+  .q .head { display: flex; justify-content: space-between; gap: .5rem; }
+  .q .content { white-space: pre-wrap; word-break: break-word; font-weight: 600; }
+  dialog { border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem; width: min(640px, 94vw); }
+  dialog::backdrop { background: rgba(15, 20, 35, .55); }
+  .optrow { display: flex; gap: .5rem; align-items: center; margin-bottom: .4rem; }
+  .optrow input[type=radio] { width: auto; }
+  .banner { position: fixed; top: 0; left: 0; right: 0; z-index: 40; background: #fff3cd; color: #664d03; text-align: center; padding: .4rem 1rem; font-weight: 600; }
+  .toast { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); background: #1d2433; color: #fff; padding: .6rem 1rem; border-radius: 8px; z-index: 60; max-width: 90vw; }
+  .toast.err { background: #8a1c20; }
+  .chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+  .chips label { margin: 0; font-weight: 400; }
+</style>
+</head>
+<body>
+<div id="banner" class="banner hidden"></div>
+<div id="toast" class="toast hidden"></div>
+
+<!-- Đăng nhập -->
+<section id="screen-login">
+  <div class="card">
+    <h1 id="login-title">Quản lý thi trắc nghiệm</h1>
+    <div class="muted" id="login-sub"></div>
+    <form id="login-form" autocomplete="on">
+      <label for="username">Tài khoản</label>
+      <input id="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+      <label for="password">Mật khẩu</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button id="login-btn" class="primary full" type="submit">Đăng nhập</button>
+      <div id="login-msg" class="msg"></div>
+    </form>
+    <p class="muted" style="margin:1rem 0 0;font-size:.9rem" id="switch-role"></p>
+  </div>
+</section>
+
+<!-- Ứng dụng -->
+<section id="screen-app" class="hidden">
+  <div class="topbar">
+    <div class="who" id="who"></div>
+    <button id="logout-btn">Đăng xuất</button>
+  </div>
+  <nav id="nav"></nav>
+  <main>
+    <!-- Phòng thi -->
+    <div id="tab-exams" class="tab">
+      <div id="admin-create" class="grid2 hidden">
+        <div class="card">
+          <h2>Tạo kỳ thi</h2>
+          <form id="series-form" class="row">
+            <div><label for="series-name">Tên kỳ thi</label><input id="series-name" type="text" required maxlength="200" placeholder="Giữa kỳ Lập trình mạng"></div>
+            <div class="fit"><button class="primary">Tạo kỳ thi</button></div>
+          </form>
+          <div class="muted" style="margin-top:.5rem">Một kỳ thi gồm nhiều phòng thi; mỗi phòng có đề và giờ bắt đầu riêng.</div>
+        </div>
+        <div class="card">
+          <h2>Tạo phòng thi</h2>
+          <form id="exam-form">
+            <div class="row">
+              <div><label for="ex-series">Kỳ thi</label><select id="ex-series" required></select></div>
+              <div><label for="ex-name">Tên phòng</label><input id="ex-name" type="text" required maxlength="200"></div>
+              <div><label for="ex-code">Mã phòng</label><input id="ex-code" type="text" required maxlength="30" placeholder="P101"></div>
+            </div>
+            <div class="row">
+              <div><label for="ex-dur">Thời gian (phút)</label><input id="ex-dur" type="number" min="1" max="600" value="30" required></div>
+              <div><label for="ex-cnt">Số câu</label><input id="ex-cnt" type="number" min="1" max="500" value="20" required></div>
+              <div><label for="ex-topic">Chủ đề (tùy chọn)</label><input id="ex-topic" type="text"></div>
+            </div>
+            <label class="check"><input id="ex-shuffle" type="checkbox" checked> Xáo trộn câu hỏi và đáp án</label>
+            <label class="check"><input id="ex-late" type="checkbox" checked> Cho vào muộn</label>
+            <div><button class="primary" style="margin-top:.5rem">Tạo phòng thi</button></div>
+          </form>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row"><h2 style="flex:1;margin:0" id="exams-title">Phòng thi</h2><div class="fit"><button id="exams-refresh">Làm mới</button></div></div>
+        <div class="tablewrap" id="exams-table"></div>
+      </div>
+    </div>
+
+    <!-- Tài khoản (admin) -->
+    <div id="tab-accounts" class="tab hidden">
+      <div class="card">
+        <h2>Giám thị</h2>
+        <form id="proctor-form" class="row">
+          <div><label for="pc-user">Tên đăng nhập</label><input id="pc-user" type="text" required autocapitalize="off"></div>
+          <div><label for="pc-name">Họ tên</label><input id="pc-name" type="text" required></div>
+          <div><label for="pc-pass">Mật khẩu</label><input id="pc-pass" type="password" required autocomplete="new-password"></div>
+          <div class="fit"><button class="primary">Tạo giám thị</button></div>
+        </form>
+        <div class="tablewrap" id="proctors-table" style="margin-top:.75rem"></div>
+      </div>
+      <div class="card">
+        <h2>Thí sinh</h2>
+        <form id="student-form" class="row">
+          <div><label for="st-code">Mã SV</label><input id="st-code" type="text" required></div>
+          <div><label for="st-name">Họ tên</label><input id="st-name" type="text" required></div>
+          <div><label for="st-class">Lớp</label><input id="st-class" type="text"></div>
+          <div><label for="st-pass">Mật khẩu (để trống = giữ nguyên)</label><input id="st-pass" type="password" autocomplete="new-password"></div>
+          <div class="fit"><button class="primary">Thêm / cập nhật</button></div>
+        </form>
+        <div class="row" style="margin-top:.75rem">
+          <div><label for="st-import">Nhập danh sách từ CSV (<code>student_code,full_name,class_name[,password]</code>)</label>
+            <input id="st-import" type="file" accept=".csv,.txt,text/csv"></div>
+        </div>
+        <form id="student-filter" class="row" style="margin-top:.5rem">
+          <div><label for="sf-key">Tìm theo mã / tên</label><input id="sf-key" type="text"></div>
+          <div><label for="sf-class">Lớp</label><input id="sf-class" type="text"></div>
+          <div class="fit"><button>Tìm</button></div>
+        </form>
+        <div class="muted" id="students-count" style="margin-top:.5rem"></div>
+        <div class="tablewrap" id="students-table"></div>
+      </div>
+    </div>
+
+    <!-- Phân công (admin) -->
+    <div id="tab-assign" class="tab hidden">
+      <div class="card">
+        <h2>Phân công giám thị và thí sinh cho phòng thi</h2>
+        <div class="row">
+          <div><label for="as-room">Phòng thi</label><select id="as-room"></select></div>
+          <div class="fit"><button id="as-load">Xem phân công</button></div>
+        </div>
+        <div id="as-body" class="hidden">
+          <div class="grid2">
+            <div>
+              <h3>Giám thị của phòng</h3>
+              <div class="chips" id="as-proctors"></div>
+              <div style="margin-top:.6rem"><button id="as-save-proctors" class="primary">Lưu giám thị (thay thế toàn bộ)</button></div>
+            </div>
+            <div>
+              <h3>Thêm thí sinh vào phòng</h3>
+              <label for="as-codes">Mã sinh viên (cách nhau bằng dấu phẩy, khoảng trắng hoặc xuống dòng)</label>
+              <textarea id="as-codes" rows="3"></textarea>
+              <label for="as-class">Hoặc thêm cả lớp</label>
+              <input id="as-class" type="text">
+              <label class="check"><input id="as-replace" type="checkbox"> Thay thế toàn bộ danh sách hiện có (chỉ khi phòng chưa thi)</label>
+              <div><button id="as-add" class="primary" style="margin-top:.4rem">Thêm thí sinh</button></div>
+            </div>
+          </div>
+          <h3 id="as-count"></h3>
+          <div class="tablewrap" id="as-students"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Câu hỏi (admin) -->
+    <div id="tab-questions" class="tab hidden">
+      <div class="card">
+        <h2>Ngân hàng câu hỏi</h2>
+        <form id="q-filter" class="row">
+          <div><label for="qf-key">Từ khóa</label><input id="qf-key" type="text"></div>
+          <div><label for="qf-topic">Chủ đề</label><input id="qf-topic" type="text"></div>
+          <div class="fit"><button>Tìm</button></div>
+          <div class="fit"><button type="button" id="q-new" class="primary">Thêm câu hỏi</button></div>
+        </form>
+        <div class="row" style="margin-top:.5rem">
+          <div><label for="q-import">Nhập từ CSV (<code>content,topic,A,B,C,D,correct</code>, UTF-8, có dòng tiêu đề)</label>
+            <input id="q-import" type="file" accept=".csv,.txt,text/csv"></div>
+        </div>
+        <div class="muted" id="q-count" style="margin:.75rem 0"></div>
+        <div id="q-list"></div>
+      </div>
+    </div>
+
+    <!-- Theo dõi -->
+    <div id="tab-monitor" class="tab hidden">
+      <div class="card">
+        <div class="row">
+          <div style="flex:3"><h2 style="margin:0" id="mon-title">Chưa chọn phòng thi</h2>
+            <div class="muted" id="mon-sub">Vào tab "Phòng thi", chọn phòng rồi bấm "Theo dõi".</div></div>
+          <div class="fit"><span class="clock" id="mon-clock"></span></div>
+        </div>
+        <div id="mon-summary" style="margin:.6rem 0"></div>
+        <div class="tablewrap" id="mon-table"></div>
+      </div>
+      <div class="card">
+        <h2>Cảnh báo vi phạm</h2>
+        <div class="feed" id="mon-feed"><div class="muted">Chưa có sự kiện.</div></div>
+      </div>
+    </div>
+
+    <!-- Bảng điểm -->
+    <div id="tab-results" class="tab hidden">
+      <div class="card">
+        <div class="row">
+          <div style="flex:3"><h2 style="margin:0" id="res-title">Chưa chọn phòng thi</h2>
+            <div class="muted">Vào tab "Phòng thi", chọn phòng rồi bấm "Bảng điểm".</div></div>
+          <div class="fit"><button id="res-refresh" disabled>Làm mới</button></div>
+          <div class="fit"><button id="res-export" disabled>Tải CSV</button></div>
+        </div>
+        <div class="tablewrap" id="res-table" style="margin-top:.75rem"></div>
+      </div>
+    </div>
+  </main>
+</section>
+
+<!-- Hộp thoại câu hỏi -->
+<dialog id="q-dialog">
+  <form id="q-form" method="dialog">
+    <h2 id="qd-title">Câu hỏi</h2>
+    <label for="qd-content">Nội dung</label>
+    <textarea id="qd-content" rows="3" required></textarea>
+    <label for="qd-topic">Chủ đề</label>
+    <input id="qd-topic" type="text">
+    <label>Các phương án (chọn nút tròn ở đáp án đúng, 2–6 phương án)</label>
+    <div id="qd-options"></div>
+    <button type="button" id="qd-add" class="sm">+ Thêm phương án</button>
+    <div class="row" style="margin-top:1rem;justify-content:flex-end">
+      <div class="fit"><button type="button" id="qd-cancel">Hủy</button></div>
+      <div class="fit"><button class="primary" id="qd-save">Lưu</button></div>
+    </div>
+  </form>
+</dialog>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const ROLE = (location.pathname.startsWith('/proctor') || /^proctor\./i.test(location.hostname)) ? 'PROCTOR' : 'ADMIN';
+const IS_ADMIN = ROLE === 'ADMIN';
+const WS_URL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + (IS_ADMIN ? '/ws/admin' : '/ws/proctor');
+
+/* ---------------- Tiện ích ---------------- */
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  if (props) for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e[k] = v;
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const c of kids.flat()) { if (c == null || c === false) continue; e.append(c.nodeType ? c : document.createTextNode(String(c))); }
+  return e;
+}
+function table(headers, rows, numCols) {
+  numCols = numCols || [];
+  if (!rows.length) return h('div', { class: 'muted' }, 'Không có dữ liệu.');
+  return h('table', null,
+    h('thead', null, h('tr', null, headers.map((t, i) => h('th', { class: numCols.includes(i) ? 'num' : '' }, t)))),
+    h('tbody', null, rows.map(r => {
+      const tr = h('tr', r.cls ? { class: r.cls } : null);
+      r.cells.forEach((c, i) => tr.append(h('td', { class: numCols.includes(i) ? 'num' : '' }, c)));
+      return tr;
+    })));
+}
+const row = (cells, cls) => ({ cells, cls });
+const pad = n => String(n).padStart(2, '0');
+function fmtClock(ms) { const s = Math.max(0, Math.floor(ms / 1000)); return pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); }
+const fmtDT = ms => ms ? new Date(ms).toLocaleString('vi-VN') : '';
+const fmtTime = ms => ms ? new Date(ms).toLocaleTimeString('vi-VN') : '';
+const num1 = v => v == null ? '' : (Math.round(v * 100) / 100).toString();
+
+const EXAM_STATUS = { DRAFT: ['Nháp', ''], OPEN: ['Đang mở', 'warn'], RUNNING: ['Đang thi', 'run'], ENDED: ['Đã kết thúc', 'ok'] };
+const ATTEMPT_STATUS = { WAITING: ['Chưa vào', ''], IN_PROGRESS: ['Đang làm', 'run'], SUBMITTED: ['Đã nộp', 'ok'], AUTO_SUBMITTED: ['Hết giờ, tự nộp', 'warn'] };
+const VIOLATION = { FOCUS_LOST: 'rời khỏi màn hình thi', FOCUS_GAINED: 'quay lại màn hình thi', DISCONNECT: 'mất kết nối', RECONNECT: 'kết nối lại' };
+const badge = (map, key) => { const [t, c] = map[key] || [key, '']; return h('span', { class: 'badge ' + c }, t); };
+
+let toastTimer;
+function toast(text, err) {
+  const t = $('toast'); t.textContent = text; t.classList.toggle('err', !!err); t.classList.remove('hidden');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), err ? 6000 : 3500);
+}
+function banner(text) { const b = $('banner'); b.textContent = text || ''; b.classList.toggle('hidden', !text); }
+function showMsg(id, text) { const e = $(id); e.textContent = text || ''; e.classList.toggle('show', !!text); }
+
+/* ---------------- Trạng thái ---------------- */
+const S = {
+  ws: null, reqSeq: 0, pending: {}, creds: null, loggedIn: false, me: null,
+  intentionalClose: false, reconnectTimer: null, pingTimer: null, lastRx: 0, clockOffset: 0,
+  exams: [], series: [], proctors: [], tab: '',
+};
+const serverNow = () => Date.now() + S.clockOffset;
+
+/* ---------------- Kết nối ---------------- */
+function connect() {
+  clearTimeout(S.reconnectTimer);
+  const ws = new WebSocket(WS_URL);
+  S.ws = ws;
+  ws.onopen = () => {
+    if (S.ws !== ws) return;
+    S.lastRx = Date.now();
+    startPing();
+    if (S.creds) doLogin();
+  };
+  ws.onmessage = ev => {
+    if (S.ws !== ws) return;
+    S.lastRx = Date.now();
+    let msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
+    handle(msg);
+  };
+  ws.onclose = () => { if (S.ws === ws) onDisconnected(); };
+}
+function onDisconnected() {
+  clearInterval(S.pingTimer);
+  S.ws = null; S.loggedIn = false;
+  if (S.intentionalClose) return;
+  if (S.me) banner('Mất kết nối tới máy chủ – đang kết nối lại…');
+  else if (S.creds) showMsg('login-msg', 'Không kết nối được tới máy chủ. Đang thử lại…');
+  S.reconnectTimer = setTimeout(connect, 2000);
+}
+function send(type, data, onReply) {
+  if (!S.ws || S.ws.readyState !== 1) { toast('Chưa kết nối tới máy chủ', true); return false; }
+  const reqId = 'w-' + (++S.reqSeq);
+  if (onReply) S.pending[reqId] = onReply;
+  S.ws.send(JSON.stringify({ type, reqId, ts: Date.now(), data: data || {} }));
+  return true;
+}
+function startPing() {
+  clearInterval(S.pingTimer);
+  S.pingTimer = setInterval(() => {
+    if (Date.now() - S.lastRx > 15000) { if (S.ws) S.ws.close(); return; }
+    if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify({ type: 'PING', reqId: 'p-' + (++S.reqSeq), ts: Date.now(), data: {} }));
+  }, 5000);
+}
+
+/* ---------------- Đăng nhập ---------------- */
+function doLogin() {
+  send('LOGIN', { role: ROLE, username: S.creds.username, password: S.creds.password }, (type, data) => {
+    if (type === 'LOGIN_OK') onLoggedIn(data);
+    else if (data.code === 'ALREADY_LOGGED_IN' && S.me) {
+      setTimeout(() => { if (S.ws) S.ws.close(); }, 3000);     // phiên cũ chưa hết hạn: thử lại sau
+    } else {
+      S.creds = null;
+      showMsg('login-msg', data.message || 'Đăng nhập thất bại');
+      $('login-btn').disabled = false;
+      if (S.ws) { S.intentionalClose = true; S.ws.close(); S.ws = null; }
+    }
+  });
+}
+$('login-form').onsubmit = e => {
+  e.preventDefault();
+  showMsg('login-msg', '');
+  S.creds = { username: $('username').value.trim(), password: $('password').value };
+  $('login-btn').disabled = true;
+  S.intentionalClose = false;
+  if (S.ws && S.ws.readyState === 1) doLogin();
+  else if (!S.ws) connect();
+};
+function onLoggedIn(d) {
+  const first = !S.me;
+  S.loggedIn = true; S.me = d; S.clockOffset = d.serverTime - Date.now();
+  banner('');
+  $('screen-login').classList.add('hidden');
+  $('screen-app').classList.remove('hidden');
+  $('who').textContent = (IS_ADMIN ? 'Quản trị: ' : 'Giám thị: ') + (d.fullName || d.username);
+  $('password').value = '';
+  if (first) buildNav();
+  refreshAll();
+  if (M.examId) send('MONITOR_SUBSCRIBE', { examId: M.examId });   // vào lại sau khi rớt mạng
+}
+$('logout-btn').onclick = () => {
+  S.intentionalClose = true; S.creds = null;
+  if (S.ws && S.ws.readyState === 1) send('LOGOUT');
+  if (S.ws) S.ws.close();
+  location.reload();
+};
+function refreshAll() {
+  send('EXAM_LIST');
+  if (IS_ADMIN) { send('SERIES_LIST'); send('PROCTOR_LIST'); loadStudents(); loadQuestions(); }
+}
+
+/* ---------------- Điều hướng ---------------- */
+const TABS = IS_ADMIN
+  ? [['exams', 'Phòng thi'], ['accounts', 'Tài khoản'], ['assign', 'Phân công'], ['questions', 'Câu hỏi'], ['monitor', 'Theo dõi'], ['results', 'Bảng điểm']]
+  : [['exams', 'Phòng thi'], ['monitor', 'Theo dõi'], ['results', 'Bảng điểm']];
+function buildNav() {
+  $('nav').replaceChildren(...TABS.map(([id, label]) => h('button', { 'data-tab': id, onclick: () => gotoTab(id) }, label)));
+  $('admin-create').classList.toggle('hidden', !IS_ADMIN);
+  gotoTab('exams');
+}
+function gotoTab(id) {
+  S.tab = id;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('hidden', t.id !== 'tab-' + id));
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === id));
+}
+
+/* ---------------- Dispatcher ---------------- */
+function handle(msg) {
+  const type = msg.type, data = msg.data || {};
+  const cb = msg.reqId && S.pending[msg.reqId];
+  if (cb) { delete S.pending[msg.reqId]; cb(type, data); return; }
+  switch (type) {
+    case 'EXAM_LIST_RESULT': S.exams = data.items || []; renderExams(); fillRoomSelect(); break;
+    case 'EXAM_UPDATED': onExamUpdated(data); break;
+    case 'SERIES_LIST_RESULT': S.series = data.items || []; fillSeriesSelect(); break;
+    case 'SERIES_SAVED': toast('Đã tạo kỳ thi "' + data.name + '" – hãy tạo các phòng thi cho kỳ thi này'); send('SERIES_LIST'); break;
+    case 'PROCTOR_LIST_RESULT': S.proctors = data.items || []; renderProctors(); renderAssignProctors(); break;
+    case 'STUDENT_LIST_RESULT': renderStudents(data); break;
+    case 'ACCOUNT_SAVED':
+      toast((data.kind === 'PROCTOR' ? 'Giám thị ' : 'Thí sinh ') + data.username + (data.action === 'CREATED' ? ' đã được tạo' : ' đã được cập nhật'));
+      if (data.kind === 'PROCTOR') send('PROCTOR_LIST'); else loadStudents();
+      break;
+    case 'STUDENT_IMPORT_RESULT': importReport('Nhập thí sinh', data, 'thí sinh'); loadStudents(); break;
+    case 'ROOM_ASSIGN_RESULT': onAssignment(data); break;
+    case 'QUESTION_LIST_RESULT': renderQuestions(data); break;
+    case 'QUESTION_SAVED':
+      toast({ CREATED: 'Đã thêm', UPDATED: 'Đã sửa', DELETED: 'Đã xóa' }[data.action] + ' câu hỏi #' + data.questionId);
+      loadQuestions(); break;
+    case 'QUESTION_IMPORT_RESULT': importReport('Nhập câu hỏi', data, 'câu hỏi'); loadQuestions(); break;
+    case 'MONITOR_SNAPSHOT': onSnapshot(data); break;
+    case 'MONITOR_UPDATE': onMonitorUpdate(data); break;
+    case 'VIOLATION': addViolation(data); break;
+    case 'RESULTS': onResults(data); break;
+    case 'KICKED':
+      if (data.reason === 'HEARTBEAT_TIMEOUT') { if (S.ws) S.ws.close(); break; }
+      S.intentionalClose = true; S.creds = null;
+      alert(data.message || 'Bạn đã bị ngắt kết nối.'); location.reload(); break;
+    case 'ERROR': toast(data.message || 'Có lỗi xảy ra', true); break;
+    default: break;      // PONG...
+  }
+}
+function importReport(title, r, what) {
+  let t = title + ': ' + r.imported + ' ' + what + ' thành công';
+  const errs = r.errors || [];
+  if (errs.length) {
+    t += ', ' + errs.length + ' dòng bị bỏ qua:\n' + errs.slice(0, 15).map(e => '• Dòng ' + e.line + ': ' + e.message).join('\n') + (errs.length > 15 ? '\n...' : '');
+    alert(t);
+  }
+  toast(title + ': ' + r.imported + ' ' + what + (errs.length ? ', ' + errs.length + ' dòng lỗi' : ''), errs.length > 0);
+}
+async function readFileText(input) {
+  const f = input.files[0]; input.value = '';
+  if (!f) return null;
+  if (f.size > 8 * 1024 * 1024) { toast('File quá lớn (tối đa 8 MB)', true); return null; }
+  return (await f.text()).replace(/^﻿/, '');
+}
+
+/* ---------------- Phòng thi ---------------- */
+function renderExams() {
+  const rows = S.exams.map(x => {
+    const act = h('div', { class: 'act' });
+    if (x.status === 'DRAFT') act.append(btn('Mở phòng', () => examCmd('EXAM_OPEN', x)));
+    if (x.status === 'OPEN') act.append(btn('Bắt đầu thi', () => { if (confirm('Bắt đầu thi phòng ' + x.roomCode + ' ngay bây giờ?')) examCmd('EXAM_START', x); }, 'primary'));
+    if (x.status === 'RUNNING') {
+      act.append(btn('Gia hạn', () => {
+        const m = parseInt(prompt('Gia hạn thêm bao nhiêu phút?', '5'), 10);
+        if (m > 0) send('EXAM_EXTEND', { examId: x.examId, extraMinutes: m });
+      }));
+      act.append(btn('Kết thúc', () => { if (confirm('Kết thúc thi phòng ' + x.roomCode + '? Bài chưa nộp sẽ được tự động nộp.')) examCmd('EXAM_END', x); }, 'danger'));
+    }
+    if (x.status !== 'DRAFT') act.append(btn('Theo dõi', () => watch(x)));
+    act.append(btn('Bảng điểm', () => { R.wantExam = x.examId; send('RESULTS_GET', { examId: x.examId }); }));
+    return row([x.seriesName || '', x.name, h('b', null, x.roomCode), badge(EXAM_STATUS, x.status), x.durationMinutes, x.questionCount,
+      x.endsAt ? fmtDT(x.endsAt) : '', act], M.examId === x.examId ? 'sel' : '');
+  });
+  $('exams-table').replaceChildren(table(['Kỳ thi', 'Phòng', 'Mã phòng', 'Trạng thái', 'Phút', 'Số câu', 'Kết thúc lúc', ''], rows, [4, 5]));
+  $('exams-title').textContent = IS_ADMIN ? 'Phòng thi' : 'Phòng thi được phân công';
+}
+const btn = (text, fn, cls) => h('button', { class: 'sm ' + (cls || ''), onclick: fn }, text);
+function examCmd(type, x) { send(type, { examId: x.examId }); }
+$('exams-refresh').onclick = () => send('EXAM_LIST');
+function onExamUpdated(u) {
+  toast('Phòng thi #' + u.examId + ': ' + (EXAM_STATUS[u.status] || [u.status])[0] + (u.endsAt ? ', kết thúc lúc ' + fmtTime(u.endsAt) : ''));
+  if (u.examId === M.examId) { M.status = u.status; M.endsAt = u.endsAt; renderMonitorHead(); }
+  send('EXAM_LIST');
+}
+function fillSeriesSelect() {
+  const sel = $('ex-series'), cur = sel.value;
+  sel.replaceChildren(...S.series.map(s => h('option', { value: s.seriesId }, s.name + ' (' + s.roomCount + ' phòng)')));
+  if (cur) sel.value = cur;
+}
+$('series-form').onsubmit = e => {
+  e.preventDefault();
+  if (send('SERIES_CREATE', { name: $('series-name').value.trim() })) $('series-name').value = '';
+};
+$('exam-form').onsubmit = e => {
+  e.preventDefault();
+  if (!$('ex-series').value) { toast('Hãy tạo kỳ thi trước', true); return; }
+  const shuffle = $('ex-shuffle').checked;
+  const ok = send('EXAM_CREATE', {
+    name: $('ex-name').value.trim(), roomCode: $('ex-code').value.trim().toUpperCase(),
+    durationMinutes: +$('ex-dur').value, questionCount: +$('ex-cnt').value,
+    shuffleQuestions: shuffle, shuffleOptions: shuffle, allowLateJoin: $('ex-late').checked,
+    topic: $('ex-topic').value.trim() || null, seriesId: +$('ex-series').value,
+  });
+  if (ok) { $('ex-name').value = ''; $('ex-code').value = ''; }
+};
+
+/* ---------------- Tài khoản ---------------- */
+function renderProctors() {
+  $('proctors-table').replaceChildren(table(['Tên đăng nhập', 'Họ tên'], S.proctors.map(p => row([p.username, p.fullName]))));
+}
+$('proctor-form').onsubmit = e => {
+  e.preventDefault();
+  if (send('PROCTOR_CREATE', { username: $('pc-user').value.trim(), fullName: $('pc-name').value.trim(), password: $('pc-pass').value })) {
+    $('pc-user').value = ''; $('pc-name').value = ''; $('pc-pass').value = '';
+  }
+};
+$('student-form').onsubmit = e => {
+  e.preventDefault();
+  const pw = $('st-pass').value;
+  if (send('STUDENT_CREATE', { studentCode: $('st-code').value.trim().toUpperCase(), fullName: $('st-name').value.trim(),
+        className: $('st-class').value.trim(), password: pw || null })) {
+    $('st-code').value = ''; $('st-name').value = ''; $('st-pass').value = '';
+  }
+};
+function loadStudents() { send('STUDENT_LIST', { keyword: $('sf-key').value.trim() || null, className: $('sf-class').value.trim() || null }); }
+$('student-filter').onsubmit = e => { e.preventDefault(); loadStudents(); };
+function renderStudents(r) {
+  const items = r.items || [];
+  $('students-count').textContent = 'Tìm thấy ' + r.total + ' thí sinh' + (r.total > items.length ? ' (hiển thị ' + items.length + ' đầu tiên)' : '');
+  $('students-table').replaceChildren(table(['Mã SV', 'Họ tên', 'Lớp'], items.map(s => row([s.studentCode, s.fullName, s.className || '']))));
+}
+$('st-import').onchange = async e => {
+  const csv = await readFileText(e.target);
+  if (csv != null) send('STUDENT_IMPORT_CSV', { csv });
+};
+
+/* ---------------- Phân công ---------------- */
+function fillRoomSelect() {
+  const sel = $('as-room'), cur = sel.value;
+  sel.replaceChildren(...S.exams.map(x => h('option', { value: x.examId }, (x.seriesName ? x.seriesName + ' – ' : '') + x.name + ' (' + x.roomCode + ')')));
+  if (cur) sel.value = cur;
+}
+let assignCurrent = null;
+$('as-load').onclick = () => { if ($('as-room').value) send('ROOM_ASSIGN_GET', { examId: +$('as-room').value }); };
+function onAssignment(r) {
+  assignCurrent = r;
+  if (+$('as-room').value === r.examId) $('as-body').classList.remove('hidden');
+  renderAssignProctors();
+  $('as-count').textContent = 'Thí sinh trong phòng: ' + r.students.length;
+  $('as-students').replaceChildren(table(['Mã SV', 'Họ tên', 'Lớp'], r.students.map(s => row([s.studentCode, s.fullName, s.className || '']))));
+}
+function renderAssignProctors() {
+  const chosen = new Set(((assignCurrent && assignCurrent.proctors) || []).map(p => p.proctorId));
+  $('as-proctors').replaceChildren(...(S.proctors.length ? S.proctors.map(p =>
+    h('label', { class: 'check' }, h('input', { type: 'checkbox', value: p.proctorId, checked: chosen.has(p.proctorId) }), p.fullName + ' (' + p.username + ')'))
+    : [h('span', { class: 'muted' }, 'Chưa có giám thị nào – tạo ở tab Tài khoản.')]));
+}
+$('as-save-proctors').onclick = () => {
+  const ids = [...document.querySelectorAll('#as-proctors input:checked')].map(i => +i.value);
+  send('ROOM_ASSIGN_SET', { examId: +$('as-room').value, proctorIds: ids });
+};
+$('as-add').onclick = () => {
+  const codes = $('as-codes').value.split(/[\s,;]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
+  const cls = $('as-class').value.trim();
+  const replace = $('as-replace').checked;
+  if (!codes.length && !cls && !replace) { toast('Nhập mã sinh viên hoặc tên lớp', true); return; }
+  if (replace && !confirm('Thay thế TOÀN BỘ danh sách thí sinh của phòng này?')) return;
+  const req = { examId: +$('as-room').value, replaceStudents: replace };
+  if (codes.length) req.studentCodes = codes;
+  if (cls) req.className = cls;
+  if (send('ROOM_ASSIGN_SET', req)) { $('as-codes').value = ''; $('as-class').value = ''; $('as-replace').checked = false; }
+};
+
+/* ---------------- Câu hỏi ---------------- */
+function loadQuestions() { send('QUESTION_LIST', { keyword: $('qf-key').value.trim() || null, topic: $('qf-topic').value.trim() || null, page: 1, pageSize: 500 }); }
+$('q-filter').onsubmit = e => { e.preventDefault(); loadQuestions(); };
+function renderQuestions(r) {
+  const items = r.items || [];
+  $('q-count').textContent = 'Tổng ' + r.total + ' câu' + (r.total > items.length ? ' (hiển thị ' + items.length + ' đầu tiên)' : '');
+  $('q-list').replaceChildren(...items.map(q => h('div', { class: 'q' },
+    h('div', { class: 'head' },
+      h('div', null, h('span', { class: 'muted' }, '#' + q.questionId + (q.topic ? ' · ' + q.topic : '')), h('div', { class: 'content' }, q.content)),
+      h('div', { class: 'act', style: 'display:flex;gap:.3rem;align-items:flex-start' },
+        btn('Sửa', () => openQuestionDialog(q)),
+        btn('Xóa', () => { if (confirm('Xóa câu hỏi #' + q.questionId + '?')) send('QUESTION_DELETE', { questionId: q.questionId }); }, 'danger'))),
+    q.options.map((o, i) => h('div', { class: 'opt' + (o.correct ? ' correct' : '') }, String.fromCharCode(65 + i) + '. ' + o.content + (o.correct ? '  ✓' : ''))))));
+}
+$('q-import').onchange = async e => {
+  const csv = await readFileText(e.target);
+  if (csv != null) send('QUESTION_IMPORT_CSV', { csv });
+};
+let editingQ = null;
+function openQuestionDialog(q) {
+  editingQ = q || null;
+  $('qd-title').textContent = q ? 'Sửa câu hỏi #' + q.questionId : 'Thêm câu hỏi';
+  $('qd-content').value = q ? q.content : '';
+  $('qd-topic').value = q && q.topic ? q.topic : '';
+  $('qd-options').replaceChildren();
+  const opts = q ? q.options : [{ content: '', correct: true }, { content: '' }, { content: '' }, { content: '' }];
+  opts.forEach(o => addOptionRow(o.content, !!o.correct));
+  $('q-dialog').showModal();
+}
+function addOptionRow(text, correct) {
+  const box = $('qd-options');
+  if (box.children.length >= 6) { toast('Tối đa 6 phương án', true); return; }
+  const r = h('div', { class: 'optrow' },
+    h('input', { type: 'radio', name: 'qd-correct', checked: correct }),
+    h('input', { type: 'text', value: text || '', placeholder: 'Phương án', required: true }),
+    h('button', { type: 'button', class: 'sm', onclick: () => { if (box.children.length > 2) r.remove(); else toast('Cần ít nhất 2 phương án', true); } }, '✕'));
+  box.append(r);
+}
+$('qd-add').onclick = () => addOptionRow('', false);
+$('qd-cancel').onclick = () => $('q-dialog').close();
+$('q-form').onsubmit = e => {
+  e.preventDefault();
+  const rows = [...document.querySelectorAll('#qd-options .optrow')];
+  const correctIndex = rows.findIndex(r => r.querySelector('input[type=radio]').checked);
+  if (correctIndex < 0) { toast('Hãy chọn đáp án đúng', true); return; }
+  const req = { content: $('qd-content').value.trim(), topic: $('qd-topic').value.trim() || null,
+    options: rows.map(r => r.querySelector('input[type=text]').value.trim()), correctIndex };
+  if (editingQ) req.questionId = editingQ.questionId;
+  if (send(editingQ ? 'QUESTION_UPDATE' : 'QUESTION_CREATE', req)) $('q-dialog').close();
+};
+$('q-new').onclick = () => openQuestionDialog(null);
+
+/* ---------------- Theo dõi ---------------- */
+const M = { examId: 0, name: '', status: '', endsAt: null, students: new Map(), violations: [], renderTimer: 0 };
+function watch(x) { M.wantExam = x.examId; send('MONITOR_SUBSCRIBE', { examId: x.examId }); }
+function onSnapshot(s) {
+  if (s.examId !== M.wantExam && s.examId !== M.examId) return;
+  const fresh = s.examId !== M.examId;
+  M.examId = s.examId; M.name = s.examName; M.status = s.status; M.endsAt = s.endsAt;
+  S.clockOffset = s.serverTime - Date.now();
+  M.students = new Map((s.students || []).map(p => [p.studentCode, p]));
+  M.violations = (s.violations || []).slice().sort((a, b) => b.at - a.at).slice(0, 300);
+  renderMonitorHead(); renderMonitorTable(); renderFeed(); renderExams();
+  if (M.wantExam === s.examId) { gotoTab('monitor'); M.wantExam = 0; }
+}
+function onMonitorUpdate(u) {
+  if (u.examId !== M.examId) return;
+  M.students.set(u.student.studentCode, u.student);
+  scheduleMonitorRender();
+}
+function scheduleMonitorRender() {
+  if (M.renderTimer) return;
+  M.renderTimer = setTimeout(() => { M.renderTimer = 0; renderMonitorTable(); }, 300);   // gom nhiều cập nhật trong 0,3 giây
+}
+function addViolation(v) {
+  if (v.examId !== M.examId) return;
+  M.violations.unshift(v); if (M.violations.length > 300) M.violations.pop();
+  renderFeed();
+}
+function renderMonitorHead() {
+  $('mon-title').textContent = M.examId ? M.name : 'Chưa chọn phòng thi';
+  $('mon-sub').textContent = M.examId ? (EXAM_STATUS[M.status] || [M.status])[0] : 'Vào tab "Phòng thi", chọn phòng rồi bấm "Theo dõi".';
+  tickClock();
+}
+function tickClock() {
+  const el = $('mon-clock');
+  if (M.examId && M.status === 'RUNNING' && M.endsAt) el.textContent = 'Còn ' + fmtClock(M.endsAt - serverNow());
+  else el.textContent = '';
+}
+setInterval(tickClock, 1000);
+function renderMonitorTable() {
+  const list = [...M.students.values()].sort((a, b) => a.studentCode.localeCompare(b.studentCode));
+  const online = list.filter(s => s.online).length;
+  const done = list.filter(s => s.attemptStatus === 'SUBMITTED' || s.attemptStatus === 'AUTO_SUBMITTED').length;
+  $('mon-summary').textContent = M.examId ? 'Tổng ' + list.length + ' thí sinh · đang trực tuyến ' + online + ' · đã nộp ' + done : '';
+  $('mon-table').replaceChildren(table(['Mã SV', 'Họ tên', 'Kết nối', 'Bài làm', 'Đã trả lời', 'Gắn cờ', 'Rời màn hình', 'Điểm'],
+    list.map(s => row([s.studentCode, s.fullName,
+      h('span', null, h('span', { class: 'dot' + (s.online ? ' on' : '') }), s.online ? 'Trực tuyến' : 'Ngoại tuyến'),
+      badge(ATTEMPT_STATUS, s.attemptStatus), s.answered + ' / ' + s.total, s.flagged,
+      s.focusLost > 0 ? h('span', { class: 'badge bad' }, s.focusLost) : 0, num1(s.score)], s.focusLost > 2 ? 'sel' : '')), [5, 6, 7]));
+}
+function renderFeed() {
+  const feed = $('mon-feed');
+  if (!M.violations.length) { feed.replaceChildren(h('div', { class: 'muted' }, 'Chưa có sự kiện.')); return; }
+  feed.replaceChildren(...M.violations.map(v => h('div', { class: v.kind },
+    fmtTime(v.at) + ' · ' + v.studentCode + ' ' + (v.fullName || '') + ' ' + (VIOLATION[v.kind] || v.kind)
+    + ((v.kind === 'FOCUS_LOST' && v.count) ? ' (lần ' + v.count + ')' : '') + (v.detail ? ' – ' + v.detail : ''))));
+}
+
+/* ---------------- Bảng điểm ---------------- */
+const R = { wantExam: 0, data: null };
+function onResults(r) {
+  R.data = r;
+  $('res-title').textContent = 'Bảng điểm – ' + r.examName;
+  $('res-refresh').disabled = false; $('res-export').disabled = false;
+  $('res-table').replaceChildren(table(['Mã SV', 'Họ tên', 'Lớp', 'Trạng thái', 'Đúng', 'Tổng câu', 'Điểm', 'Nộp lúc'],
+    (r.rows || []).map(x => row([x.studentCode, x.fullName, x.className || '', badge(ATTEMPT_STATUS, x.attemptStatus),
+      x.correctCount == null ? '' : x.correctCount, x.totalQuestions == null ? '' : x.totalQuestions, num1(x.score), fmtDT(x.submittedAt)])), [4, 5, 6]));
+  if (R.wantExam === r.examId) { gotoTab('results'); R.wantExam = 0; }
+}
+$('res-refresh').onclick = () => { if (R.data) send('RESULTS_GET', { examId: R.data.examId }); };
+$('res-export').onclick = () => {
+  if (!R.data) return;
+  const esc = v => { const s = v == null ? '' : String(v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const lines = [['student_code', 'full_name', 'class_name', 'status', 'correct', 'total', 'score', 'submitted_at'].join(',')];
+  (R.data.rows || []).forEach(x => lines.push([x.studentCode, x.fullName, x.className, x.attemptStatus, x.correctCount, x.totalQuestions,
+    x.score, x.submittedAt ? new Date(x.submittedAt).toISOString() : ''].map(esc).join(',')));
+  const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });   // BOM để Excel đọc đúng tiếng Việt
+  const a = h('a', { href: URL.createObjectURL(blob), download: 'ketqua_' + R.data.examId + '.csv' });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+/* ---------------- Khởi tạo ---------------- */
+document.title = (IS_ADMIN ? 'Quản trị' : 'Giám thị') + ' – Thi trắc nghiệm';
+$('login-title').textContent = IS_ADMIN ? 'Quản trị hệ thống thi' : 'Giám thị phòng thi';
+$('login-sub').textContent = 'Đăng nhập bằng tài khoản ' + (IS_ADMIN ? 'quản trị' : 'giám thị');
+$('username').placeholder = IS_ADMIN ? 'admin' : 'giamthi1';
+(function () {
+  const other = IS_ADMIN ? 'proctor' : 'admin';
+  const host = location.hostname;
+  const a = /^(admin|proctor)\./i.test(host)
+    ? location.protocol + '//' + host.replace(/^(admin|proctor)\./i, other + '.') + (location.port ? ':' + location.port : '') + '/'
+    : '/' + other;
+  $('switch-role').append(IS_ADMIN ? 'Bạn là giám thị? ' : 'Bạn là quản trị viên? ', h('a', { href: a }, IS_ADMIN ? 'Đăng nhập giám thị' : 'Đăng nhập quản trị'));
+})();
+</script>
+</body>
+</html>

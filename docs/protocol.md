@@ -16,6 +16,11 @@
 
 Trong các ví dụ dưới đây, phần `ts` được lược bớt cho gọn.
 
+**WebSocket (trình duyệt):** cùng phong bì JSON, nhưng **mỗi frame văn bản = một thông điệp** (không cần `
+`). Kết nối tới `ws://<máy chủ>:<cổng web>/ws/student`, `/ws/proctor` hoặc `/ws/admin`
+(cổng web mặc định 80 ngoài Docker host / 8080 trong container). Mỗi đường dẫn chỉ nhận đúng vai trò `STUDENT`, `PROCTOR`, `ADMIN` tương ứng; mọi quy tắc khác (heartbeat 5 s/15 s, phiên duy nhất,
+phân quyền) giữ nguyên. Frame tối đa 64 KB. Ở phía server, `WebSocketChannel` bọc kết nối thành `MessageChannel` – cùng giao diện với `LineConnection` (TCP).
+
 ## 2. Thông điệp chung
 
 ### LOGIN (C→S) → LOGIN_OK | ERROR

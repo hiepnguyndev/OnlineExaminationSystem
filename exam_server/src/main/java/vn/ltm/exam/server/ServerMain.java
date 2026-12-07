@@ -20,6 +20,7 @@ import vn.ltm.exam.server.handler.StudentExamHandler;
 import vn.ltm.exam.server.log.EventLogger;
 import vn.ltm.exam.server.net.ExamServer;
 import vn.ltm.exam.server.net.HeartbeatMonitor;
+import vn.ltm.exam.server.net.WebGateway;
 import vn.ltm.exam.server.room.ExamRoomManager;
 import vn.ltm.exam.server.service.AccountService;
 import vn.ltm.exam.server.service.AuthService;
@@ -95,8 +96,10 @@ public class ServerMain {
                 new ExamServer(config, ctx, Role.ADMIN),
                 new ExamServer(config, ctx, Role.PROCTOR),
                 new ExamServer(config, ctx, Role.STUDENT));
+        WebGateway web = config.webPort() > 0 ? new WebGateway(config, ctx) : null;
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             Console.OUT.println("[Server] Đang tắt...");
+            if (web != null) web.stop();
             servers.forEach(ExamServer::shutdown);
             scheduler.shutdownNow();
             logger.close();
@@ -107,6 +110,15 @@ public class ServerMain {
                 + config.adminPort() + "/" + config.proctorPort() + "/" + config.studentPort());
         new RecoveryService(exams, rooms, logger).recover();   // khôi phục phòng thi dở dang (nếu có)
         heartbeat.start(scheduler);
+        if (web != null) {
+            try {
+                web.start();
+            } catch (RuntimeException e) {
+                Console.ERR.println("[Server] Không mở được cổng web " + web.port() + ": " + e.getMessage()
+                        + " (đổi bằng WEB_PORT / --web-port, hoặc 0 để tắt)");
+                System.exit(2);
+            }
+        }
 
         // Mỗi cổng chạy vòng accept() trên luồng riêng; nếu một cổng lỗi (vd. đã bị chiếm) thì tắt cả server.
         List<Thread> threads = servers.stream().map(s -> {

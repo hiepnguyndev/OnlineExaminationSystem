@@ -14,3 +14,7 @@ server.properties
 .env
 certs/*.pem
 certs/*.key
+
+# Chứng chỉ Let's Encrypt và token Cloudflare
+certs/le/
+cloudflare.ini

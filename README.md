@@ -81,6 +81,41 @@ java -jar exam_client/target/exam_client.jar   # thí sinh
 Mặc định mỗi vai trò kết nối tới tên miền + cổng ở bảng mục 0; đổi trong `client.properties` hoặc ngay trên màn hình đăng nhập.
 Khi phát triển: `mvn -pl exam_admin javafx:run`, `mvn -pl exam_client javafx:run`.
 
+### 4.1. Thi và quản lý bằng trình duyệt (không cần cài gì)
+Ngoài ứng dụng JavaFX, cả ba vai trò đều dùng được **trình duyệt**: vào địa chỉ web của server rồi đăng nhập như bình thường.
+| Vai trò | Địa chỉ | WebSocket |
+|---|---|---|
+| Thí sinh | `http://student.ngdhiep-fithau.id.vn[:cổng]` (hoặc `http://<IP server>[:cổng]/`) | `/ws/student` |
+| Giám thị | `http://proctor.ngdhiep-fithau.id.vn[:cổng]` (hoặc `http://<IP server>[:cổng]/proctor`) | `/ws/proctor` |
+| Quản trị | `http://admin.ngdhiep-fithau.id.vn[:cổng]` (hoặc `http://<IP server>[:cổng]/admin`) | `/ws/admin` |
+
+Địa chỉ gốc `/` tự chọn trang theo tên miền (`admin.`/`proctor.` → trang quản lý, còn lại → trang thí sinh); đường dẫn `/admin`, `/proctor` luôn mở đúng trang quản lý.
+Trang quản trị có đủ chức năng như ứng dụng JavaFX: kỳ thi/phòng thi, tài khoản (giám thị, thí sinh, nhập CSV), phân công, ngân hàng câu hỏi (thêm/sửa/xóa, nhập CSV), theo dõi thời gian thực, bảng điểm (tải CSV). Trang giám thị chỉ có phòng được phân công, theo dõi và bảng điểm.
+- Trang web và các WebSocket (`/ws/student`, `/ws/proctor`, `/ws/admin`) dùng chung **một cổng web**: mặc định ngoài máy là **80** (`WEB_HOST_PORT` trong `.env`), trong container là 8080 (`WEB_PORT`).
+  Nếu cổng 80 đã bị chương trình khác chiếm, đặt `WEB_HOST_PORT=8080` trong `.env` rồi vào `http://<IP server>:8080`.
+- Cần mở thêm cổng web này trên tường lửa của máy server (cùng cách với 2203/1702/2009).
+- Mỗi WebSocket gắn với một vai trò: đăng nhập sai vai trò bị từ chối `FORBIDDEN`, giống cổng TCP. Ứng dụng JavaFX vẫn dùng được song song qua cổng 2203/1702/2009.
+- Cổng web nên chỉ mở cho mạng tin cậy (Radmin/LAN) vì trang quản trị cũng nằm trên cổng này.
+- Trình duyệt dùng đúng giao thức JSON của mục protocol (mỗi frame WebSocket = một thông điệp), nên đăng nhập, phân quyền, đồng hồ, tự lưu đáp án,
+  tự nộp khi hết giờ, cảnh báo rời tab và kết nối lại sau khi rớt mạng hoạt động như ứng dụng JavaFX.
+- **HTTPS:** khi có chứng chỉ trong `certs/` (xem dưới), cổng web tự chuyển sang **HTTPS/WSS** (TLS 1.2/1.3), dùng chung khóa với 3 cổng TCP. Không có chứng chỉ thì chạy HTTP như cũ.
+  Lưu ý: bật TLS là bật cho **cả 4 cổng**, nên ứng dụng JavaFX phải cấu hình `tls.enabled=true` và kết nối bằng tên miền.
+  Muốn gõ `https://student.ngdhiep-fithau.id.vn` không có `:cổng` thì đặt `WEB_HOST_PORT=443` (cổng 443 trên máy phải trống).
+
+**Xin chứng chỉ Let's Encrypt (DNS-01, hợp với IP Radmin riêng vì không cần mở cổng ra internet):**
+1. Cloudflare → My Profile → API Tokens → tạo token quyền `Zone.DNS:Edit` cho zone `ngdhiep-fithau.id.vn`. Chỉ lưu token trên máy bạn, không đưa vào git.
+2. Chạy certbot (hoặc acme.sh) với plugin Cloudflare, ví dụ:
+   ```
+   docker run --rm -v "%cd%\certs:/out" -v "%cd%\cloudflare.ini:/cf.ini:ro" certbot/dns-cloudflare certonly ^
+     --dns-cloudflare --dns-cloudflare-credentials /cf.ini ^
+     -d student.ngdhiep-fithau.id.vn -d admin.ngdhiep-fithau.id.vn -d proctor.ngdhiep-fithau.id.vn ^
+     --config-dir /out/le --work-dir /tmp --logs-dir /tmp --agree-tos -m <email của bạn>
+   ```
+   (`cloudflare.ini` chứa một dòng `dns_cloudflare_api_token = <token>`; đã nằm ngoài thư mục được gắn vào container.)
+3. Chép `certs\le\live\student.ngdhiep-fithau.id.vnullchain.pem` và `privkey.pem` ra thẳng `certs\`, rồi `docker compose up -d --build`. Chứng chỉ hết hạn sau 90 ngày: lặp lại bước 2–3 (có thể đặt lịch).
+
+- Chạy không Docker: `--web-port N` / `port.web=N` trong `server.properties` (0 = tắt).
+
 ### Chạy server không dùng Docker
 Chép `server.properties.example` thành `server.properties`, sửa `db.url/db.user/db.password`, rồi `java -jar exam_server/target/exam_server.jar`.
 Tham số: `--admin-port --proctor-port --student-port --db-url --db-user --db-pass --tls <p12> <mật khẩu>`.

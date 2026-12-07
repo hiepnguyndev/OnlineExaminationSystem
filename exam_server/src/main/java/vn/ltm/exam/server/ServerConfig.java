@@ -19,6 +19,7 @@ import java.util.Properties;
  *       port.admin=2203
  *       port.proctor=1702
  *       port.student=2009
+ *       port.web=8080                  (cổng trang web + WebSocket cho thí sinh dùng trình duyệt; 0 = tắt)
  *       db.url=jdbc:sqlserver://localhost:1433;databaseName=ExamDB;encrypt=true;trustServerCertificate=true
  *       db.user=sa
  *       db.password=...
@@ -26,18 +27,19 @@ import java.util.Properties;
  *       tls.password=changeit
  *       admin.password=admin123        (mật khẩu của tài khoản admin tạo ở lần chạy đầu)
  *       seed.demo=true                 (tạo dữ liệu mẫu ở lần chạy đầu)
- *  3. Biến môi trường (dùng trong Docker): ADMIN_PORT, PROCTOR_PORT, STUDENT_PORT, DB_URL, DB_USER, DB_PASSWORD,
+ *  3. Biến môi trường (dùng trong Docker): ADMIN_PORT, PROCTOR_PORT, STUDENT_PORT, WEB_PORT, DB_URL, DB_USER, DB_PASSWORD,
  *     TLS_KEYSTORE, TLS_PASSWORD, ADMIN_PASSWORD, SEED_DEMO.
  *  4. Tham số dòng lệnh:
- *       java -jar exam_server.jar [--admin-port N] [--proctor-port N] [--student-port N]
+ *       java -jar exam_server.jar [--admin-port N] [--proctor-port N] [--student-port N] [--web-port N]
  *                                 [--tls keystore.p12 matkhau] [--db-url URL] [--db-user USER] [--db-pass PASS]
  */
-public record ServerConfig(int adminPort, int proctorPort, int studentPort,
+public record ServerConfig(int adminPort, int proctorPort, int studentPort, int webPort,
                            String dbUrl, String dbUser, String dbPassword,
                            Path keyStore, String keyPassword,
                            String adminPassword, boolean seedDemo) {
 
     public static final String FILE = "server.properties";
+    public static final int DEFAULT_WEB_PORT = 8080;
     public static final String DEFAULT_DB_URL =
             "jdbc:sqlserver://localhost:1433;databaseName=ExamDB;encrypt=true;trustServerCertificate=true";
     /** Mỗi kết nối chiếm 1 luồng (blocking I/O). */
@@ -83,6 +85,7 @@ public record ServerConfig(int adminPort, int proctorPort, int studentPort,
         int adminPort = port(env, "ADMIN_PORT", p, "port.admin", Endpoints.ADMIN_PORT);
         int proctorPort = port(env, "PROCTOR_PORT", p, "port.proctor", Endpoints.PROCTOR_PORT);
         int studentPort = port(env, "STUDENT_PORT", p, "port.student", Endpoints.STUDENT_PORT);
+        int webPort = port(env, "WEB_PORT", p, "port.web", DEFAULT_WEB_PORT);
         String dbUrl = text(env, "DB_URL", p, "db.url", DEFAULT_DB_URL);
         String dbUser = text(env, "DB_USER", p, "db.user", "sa");
         String dbPass = text(env, "DB_PASSWORD", p, "db.password", "");
@@ -101,6 +104,7 @@ public record ServerConfig(int adminPort, int proctorPort, int studentPort,
                 case "--admin-port" -> { require(args, i, 1, "--admin-port <cổng>"); adminPort = Integer.parseInt(args[++i]); }
                 case "--proctor-port" -> { require(args, i, 1, "--proctor-port <cổng>"); proctorPort = Integer.parseInt(args[++i]); }
                 case "--student-port" -> { require(args, i, 1, "--student-port <cổng>"); studentPort = Integer.parseInt(args[++i]); }
+                case "--web-port" -> { require(args, i, 1, "--web-port <cổng, 0 = tắt>"); webPort = Integer.parseInt(args[++i]); }
                 case "--db-url" -> { require(args, i, 1, "--db-url <jdbc url>"); dbUrl = args[++i]; }
                 case "--db-user" -> { require(args, i, 1, "--db-user <tên>"); dbUser = args[++i]; }
                 case "--db-pass" -> { require(args, i, 1, "--db-pass <mật khẩu>"); dbPass = args[++i]; }
@@ -111,7 +115,10 @@ public record ServerConfig(int adminPort, int proctorPort, int studentPort,
         if (adminPort == proctorPort || adminPort == studentPort || proctorPort == studentPort) {
             throw new IllegalArgumentException("Ba cổng (quản trị/giám thị/thí sinh) phải khác nhau");
         }
-        return new ServerConfig(adminPort, proctorPort, studentPort, dbUrl, dbUser, dbPass,
+        if (webPort < 0 || (webPort > 0 && (webPort == adminPort || webPort == proctorPort || webPort == studentPort))) {
+            throw new IllegalArgumentException("Cổng web phải khác ba cổng còn lại (hoặc 0 để tắt)");
+        }
+        return new ServerConfig(adminPort, proctorPort, studentPort, webPort, dbUrl, dbUser, dbPass,
                 ks.isEmpty() ? null : Path.of(ks), ksPass, adminPass, seed);
     }
 
