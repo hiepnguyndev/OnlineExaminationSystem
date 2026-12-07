@@ -69,7 +69,7 @@ class AccountsTab {
                 () -> service.createStudent(r.studentCode(), r.fullName(), r.className(), r.password()))));
         Button importCsv = new Button("Nhập danh sách CSV...");
         importCsv.setOnAction(e -> importStudents(owner));
-        Label hint = new Label("CSV: student_code,full_name,class_name[,password] – bỏ trống mật khẩu = 123456");
+        Label hint = new Label("CSV: student_code,full_name,class_name[,password] – bỏ trống mật khẩu = HAU@123");
         hint.getStyleClass().add("muted");
         TableView<StudentDto> sTable = new TableView<>(students);
         sTable.getColumns().add(Ui.col("Mã SV", StudentDto::studentCode, 90));

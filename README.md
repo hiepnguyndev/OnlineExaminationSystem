@@ -143,7 +143,7 @@ PDF phải là PDF có lớp chữ (không phải ảnh quét). Dòng/câu khôn
 student_code,full_name,class_name,password
 SV101,Nguyễn Văn A,DHTI15A1,
 ```
-Cột `password` có thể bỏ trống = `123456` cho thí sinh mới (thí sinh đã có thì giữ mật khẩu cũ). Mã SV đã tồn tại sẽ được cập nhật họ tên/lớp.
+Cột `password` có thể bỏ trống = `HAU@123` cho thí sinh mới (thí sinh đã có thì giữ mật khẩu cũ). Mã SV đã tồn tại sẽ được cập nhật họ tên/lớp.
 
 ## 5. Đáp ứng yêu cầu đề bài
 

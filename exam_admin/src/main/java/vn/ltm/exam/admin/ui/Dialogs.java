@@ -213,7 +213,7 @@ final class Dialogs {
         TextField name = new TextField();
         TextField cls = new TextField();
         PasswordField pass = new PasswordField();
-        pass.setPromptText("Để trống = 123456 (SV mới) / giữ nguyên (SV cũ)");
+        pass.setPromptText("Để trống = HAU@123 (SV mới) / giữ nguyên (SV cũ)");
         Label error = new Label();
         error.getStyleClass().add("error");
         GridPane g = grid();
