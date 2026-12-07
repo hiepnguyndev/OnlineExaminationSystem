@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>vn.ltm.exam</groupId>
+        <artifactId>exam_system</artifactId>
+        <version>1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>exam_admin</artifactId>
+    <name>exam_admin (giám thị)</name>
+
+    <dependencies>
+        <dependency>
+            <groupId>vn.ltm.exam</groupId>
+            <artifactId>exam_common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-controls</artifactId>
+        </dependency>
+        <!-- Đọc câu hỏi từ file PDF (chỉ PDF có lớp chữ, không phải ảnh quét) -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>2.0.31</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- GĐ 2-4: công cụ giám thị dòng lệnh -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <configuration>
+                    <mainClass>vn.ltm.exam.admin.AdminMain</mainClass>
+                </configuration>
+            </plugin>
+            <!-- Giao diện JavaFX khi phát triển: mvn -pl exam_admin javafx:run
+                 Truyền tham số: mvn -pl exam_admin javafx:run -Djavafx.args="192.168.1.10 5555 -tls client_truststore.p12 changeit" -->
+            <plugin>
+                <groupId>org.openjfx</groupId>
+                <artifactId>javafx-maven-plugin</artifactId>
+                <configuration>
+                    <mainClass>vn.ltm.exam.admin.ui.AdminApp</mainClass>
+                </configuration>
+            </plugin>
+            <!-- Đóng gói jar chạy được (kèm JavaFX của HĐH đang build): java -jar exam_admin/target/exam_admin.jar
+                 Lớp main là Launcher (không kế thừa Application) để JavaFX chạy được từ classpath. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals><goal>shade</goal></goals>
+                        <configuration>
+                            <finalName>exam_admin</finalName>
+                            <createDependencyReducedPom>false</createDependencyReducedPom>
+                            <transformers>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                                    <mainClass>vn.ltm.exam.admin.ui.AdminLauncher</mainClass>
+                                </transformer>
+                            </transformers>
+                            <filters>
+                                <filter>
+                                    <artifact>*:*</artifact>
+                                    <excludes>
+                                        <exclude>module-info.class</exclude>
+                                        <exclude>META-INF/*.SF</exclude>
+                                        <exclude>META-INF/*.DSA</exclude>
+                                        <exclude>META-INF/*.RSA</exclude>
+                                    </excludes>
+                                </filter>
+                            </filters>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

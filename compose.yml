@@ -1,0 +1,55 @@
+# Chạy server thi + SQL Server chỉ bằng một thao tác:
+#   - Windows: nhấp đúp start.bat        - Linux/macOS: ./start.sh
+#   - hoặc trong Docker Desktop: mở thư mục này, chạy "docker compose up -d --build"
+# Cấu hình (mật khẩu...) đặt trong file .env (sao chép từ .env.example); không có .env vẫn chạy với mặc định.
+#
+# Cổng mở ra mạng LAN:  2203 = quản trị   1702 = giám thị   2009 = thí sinh
+# Tên miền (mỗi loại client một tên miền, cùng trỏ về IP LAN của máy chạy Docker):
+#   admin.ngdhiep-fithau.id.vn -> 2203,  proctor.ngdhiep-fithau.id.vn -> 1702,  student.ngdhiep-fithau.id.vn -> 2009
+# Xem log:  docker compose logs -f exam_server        Dừng: docker compose down
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: exam_sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:-Exam@12345}
+      MSSQL_PID: Express
+    ports:
+      - "127.0.0.1:1433:1433"   # chỉ máy này xem được CSDL bằng SSMS / Azure Data Studio (xóa dòng này nếu không cần)
+    volumes:
+      - mssql-data:/var/opt/mssql   # dữ liệu được giữ lại khi tắt/xóa container
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  exam_server:
+    build: .
+    container_name: exam_server
+    depends_on:
+      db:
+        condition: service_healthy   # chờ SQL Server sẵn sàng rồi mới chạy server thi
+    environment:
+      ADMIN_PORT: 2203
+      PROCTOR_PORT: 1702
+      STUDENT_PORT: 2009
+      DB_URL: jdbc:sqlserver://db:1433;databaseName=ExamDB;encrypt=true;trustServerCertificate=true
+      DB_USER: sa
+      DB_PASSWORD: ${MSSQL_SA_PASSWORD:-Exam@12345}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}     # mật khẩu tài khoản "admin" – chỉ dùng ở LẦN CHẠY ĐẦU
+      SEED_DEMO: ${SEED_DEMO:-true}                   # true: tạo dữ liệu mẫu (giamthi1, SV001..SV060, phòng P101)
+      TLS_PASSWORD: ${TLS_PASSWORD:-changeit}
+    ports:
+      - "2203:2203"
+      - "1702:1702"
+      - "2009:2009"
+    volumes:
+      - ./certs:/certs:ro      # (tùy chọn) đặt fullchain.pem + privkey.pem vào ./certs để bật TLS; thư mục trống = không mã hóa
+    restart: unless-stopped
+
+volumes:
+  mssql-data:

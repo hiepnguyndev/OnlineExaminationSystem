@@ -1,0 +1,87 @@
+package vn.ltm.exam.common.protocol;
+
+/**
+ * Toàn bộ loại thông điệp trong giao thức. Chi tiết payload + ví dụ: docs/protocol.md
+ * Quy ước hướng: C2S = client -> server, S2C = server -> client.
+ */
+public enum MessageType {
+    // ===== Chung (cả thí sinh và giám thị) =====
+    LOGIN,              // C2S
+    LOGIN_OK,           // S2C
+    LOGOUT,             // C2S
+    PING,               // C2S, mỗi 5 giây
+    PONG,               // S2C
+    ERROR,              // S2C, trả lời lỗi cho 1 yêu cầu (có reqId) hoặc lỗi chung
+    KICKED,             // S2C, server chủ động đóng phiên
+
+    // ===== Thí sinh =====
+    JOIN_ROOM,          // C2S
+    JOIN_OK,            // S2C, chỉ thông tin kỳ thi, KHÔNG có câu hỏi
+    EXAM_STARTED,       // S2C push: đề thi của riêng thí sinh (sau khi giám thị bấm Bắt đầu / khi vào lại)
+    ANSWER,             // C2S, chọn/đổi/bỏ chọn đáp án (auto-save)
+    ANSWER_ACK,         // S2C
+    FLAG,               // C2S, đánh dấu câu
+    FLAG_ACK,           // S2C
+    SUBMIT,             // C2S, nộp bài thủ công
+    SUBMIT_OK,          // S2C, kết quả nộp (thủ công hoặc tự động)
+    TIME_SYNC,          // S2C push, đồng bộ đồng hồ (định kỳ + khi gia hạn)
+    EXAM_ENDED,         // S2C push, kỳ thi kết thúc (hết giờ / giám thị kết thúc sớm)
+    FOCUS_EVENT,        // C2S, cửa sổ mất/lấy lại tiêu điểm
+
+    // ===== Giám thị: ngân hàng câu hỏi =====
+    QUESTION_LIST,          // C2S
+    QUESTION_LIST_RESULT,   // S2C
+    QUESTION_CREATE,        // C2S
+    QUESTION_UPDATE,        // C2S
+    QUESTION_DELETE,        // C2S
+    QUESTION_IMPORT_CSV,    // C2S
+    QUESTION_IMPORT_RESULT, // S2C
+    QUESTION_SAVED,         // S2C, phản hồi cho CREATE/UPDATE/DELETE
+
+    // ===== Giám thị: kỳ thi =====
+    EXAM_CREATE,        // C2S
+    EXAM_LIST,          // C2S
+    EXAM_LIST_RESULT,   // S2C
+    EXAM_OPEN,          // C2S, mở phòng cho thí sinh vào chờ
+    EXAM_START,         // C2S
+    EXAM_END,           // C2S, kết thúc sớm
+    EXAM_EXTEND,        // C2S, gia hạn
+    EXAM_UPDATED,       // S2C, trạng thái kỳ thi sau mỗi thao tác trên
+
+    // ===== Giám thị: theo dõi & kết quả =====
+    MONITOR_SUBSCRIBE,  // C2S
+    MONITOR_SNAPSHOT,   // S2C, danh sách đầy đủ
+    MONITOR_UPDATE,     // S2C push, 1 thí sinh thay đổi
+    RESULTS_GET,        // C2S
+    RESULTS,            // S2C, bảng điểm (giám thị tự ghi ra CSV)
+
+    // ===== Thí sinh: cảnh báo & xem lại bài =====
+    WARNING,            // S2C push, cảnh báo thí sinh (vd. rời khỏi màn hình làm bài)
+    REVIEW_GET,         // C2S, xin bảng kết quả chi tiết sau khi nộp bài
+    REVIEW_RESULT,      // S2C, số câu đúng/sai/bỏ trống + từng câu
+
+    // ===== Giám thị: thông báo vi phạm =====
+    VIOLATION,          // S2C push, một sự kiện vi phạm/bất thường của thí sinh trong phòng đang theo dõi
+
+    // ===== Quản trị: kỳ thi (nhóm các phòng thi) =====
+    SERIES_CREATE,      // C2S
+    SERIES_LIST,        // C2S
+    SERIES_LIST_RESULT, // S2C
+    SERIES_SAVED,       // S2C
+
+    // ===== Quản trị: tài khoản =====
+    PROCTOR_CREATE,     // C2S
+    PROCTOR_LIST,       // C2S
+    PROCTOR_LIST_RESULT,// S2C
+    STUDENT_CREATE,     // C2S
+    STUDENT_LIST,       // C2S
+    STUDENT_LIST_RESULT,// S2C
+    STUDENT_IMPORT_CSV, // C2S, nhập danh sách thí sinh từ CSV
+    STUDENT_IMPORT_RESULT, // S2C
+    ACCOUNT_SAVED,      // S2C, phản hồi cho PROCTOR_CREATE / STUDENT_CREATE
+
+    // ===== Quản trị: phân công phòng thi =====
+    ROOM_ASSIGN_SET,    // C2S, gán giám thị / thí sinh vào phòng
+    ROOM_ASSIGN_GET,    // C2S
+    ROOM_ASSIGN_RESULT  // S2C
+}

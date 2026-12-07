@@ -1,0 +1,21 @@
+# Đổi tên file thành client.properties và đặt cạnh nơi chạy ứng dụng (thí sinh / giám thị / quản trị).
+# Mỗi loại client có địa chỉ và cổng riêng. Mặc định (không cần file này):
+#   admin.ngdhiep-fithau.id.vn:2203   proctor.ngdhiep-fithau.id.vn:1702   student.ngdhiep-fithau.id.vn:2009
+
+# Cách 1 – dùng tên miền (DNS trỏ về IP LAN của máy chạy server):
+student.host=student.ngdhiep-fithau.id.vn
+student.port=2009
+proctor.host=proctor.ngdhiep-fithau.id.vn
+proctor.port=1702
+admin.host=admin.ngdhiep-fithau.id.vn
+admin.port=2203
+
+# Cách 2 – chưa có DNS: dùng thẳng IP LAN của máy server cho mọi vai trò (bỏ dấu # dòng dưới, xóa 6 dòng trên)
+# server.host=192.168.1.10
+
+# Mã hóa TLS (chỉ khi server đã có chứng chỉ trong thư mục certs):
+#  - Chứng chỉ thật (Let's Encrypt): đặt tls.enabled=true, nhớ dùng TÊN MIỀN ở trên (không dùng IP)
+#  - Chứng chỉ tự ký: để tls.enabled=false và trỏ tls.truststore tới client_truststore.p12 (scripts/gen_cert)
+tls.enabled=false
+tls.truststore=
+tls.password=changeit

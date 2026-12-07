@@ -1,0 +1,187 @@
+# Online Examination System – Hệ thống thi trắc nghiệm trực tuyến qua mạng LAN
+
+Đồ án môn Lập trình mạng – mô hình client-server, TCP Socket + JSON (mỗi thông điệp một dòng), Java 17,
+server đa luồng (`ExecutorService`), **SQL Server** (JDBC), giao diện JavaFX, mã hóa TLS (tùy chọn), đóng gói Docker.
+
+## 0. Ba loại client – ba cổng – ba tên miền
+
+| Vai trò | Cổng | Tên miền (trỏ về IP LAN của máy chạy server) | Làm được gì |
+|---|---|---|---|
+| **Quản trị** | 2203 | `admin.ngdhiep-fithau.id.vn` | Tạo kỳ thi và phòng thi; tạo tài khoản giám thị và thí sinh (từng người hoặc nhập CSV); phân giám thị + thí sinh vào từng phòng; quản lý ngân hàng câu hỏi (nhập tay, CSV, Word, PDF, TXT); xem toàn bộ phòng |
+| **Giám thị** | 1702 | `proctor.ngdhiep-fithau.id.vn` | Chỉ thấy và điều khiển **phòng được phân công**: mở phòng, bắt đầu (độc lập từng phòng), gia hạn, kết thúc sớm, theo dõi thí sinh (thông tin, tiến độ, số lần vi phạm, điểm), cột thông báo vi phạm, bảng điểm. **Không** xem được ngân hàng câu hỏi |
+| **Thí sinh** | 2009 | `student.ngdhiep-fithau.id.vn` | Chỉ vào được **phòng đã được phân**; làm bài; rời cửa sổ thi sẽ hiện màn hình cảnh báo và giám thị nhận thông báo; nộp xong xem điểm, số câu đúng/sai và từng câu (đáp án đúng hiện khi phòng thi kết thúc) |
+
+Một tài khoản chỉ đăng nhập được ở đúng cổng của vai trò đó. Không có "siêu quản trị": quản trị là một vai trò ngang hàng, tách khỏi giám thị.
+Một **kỳ thi** gồm nhiều **phòng thi**; mỗi phòng có giám thị riêng, danh sách thí sinh riêng, giờ bắt đầu riêng và đề xáo riêng.
+
+## 1. Cấu trúc
+
+```
+exam_system/
+├── pom.xml                       # POM cha, quản lý phiên bản thư viện
+├── exam_common/                  # dùng chung: giao thức, DTO, LineConnection/NetClient, TLS, CSV, đọc Word/văn bản câu hỏi
+├── exam_server/                  # 3 ServerSocket (mỗi vai trò một cổng), phòng thi, phân quyền, chấm điểm, SQL Server
+│   └── src/main/resources/db/schema.sql
+├── exam_client/                  # thí sinh: JavaFX (ui/ClientApp) + CLI kiểm thử (ClientMain)
+├── exam_admin/                   # quản trị + giám thị: JavaFX (ui/AdminApp, hiện tab theo vai trò) + CLI (AdminMain)
+├── docker/entrypoint.sh          # nạp chứng chỉ (nếu có) rồi chạy server
+├── certs/                        # (tùy chọn) fullchain.pem + privkey.pem để bật TLS trong Docker
+├── Dockerfile, compose.yml, start.bat, start.sh, stop.bat, .env.example
+├── scripts/gen_cert.sh|.bat      # tạo chứng chỉ TLS tự ký (có sẵn 3 tên miền)
+├── server.properties.example     # cấu hình khi chạy server KHÔNG dùng Docker
+├── client.properties.example     # cấu hình địa chỉ server + TLS cho máy client
+├── questions_sample.csv          # file mẫu nhập câu hỏi
+├── students_sample.csv           # file mẫu nhập danh sách thí sinh
+├── questions_sample.txt          # file mẫu câu hỏi dạng văn bản (cũng là mẫu cho Word/PDF)
+└── docs/                         # protocol.md, class_diagram.md, test_plan.md
+```
+
+## 2. Yêu cầu
+- Máy server: **Docker Desktop** (khuyến nghị) – không cần cài SQL Server, JDK hay Maven. Hoặc JDK 17 + Maven + SQL Server tự cài.
+- Máy quản trị / giám thị / thí sinh: JDK 17+ để chạy file jar JavaFX (hoặc build sẵn bằng Maven trên chính hệ điều hành đó).
+- Tất cả máy cùng mạng LAN với máy server.
+
+## 3. Chạy server bằng Docker (không cần gõ lệnh)
+1. Cài và mở Docker Desktop.
+2. (Tùy chọn) sao chép `.env.example` thành `.env`, đổi `ADMIN_PASSWORD`, `MSSQL_SA_PASSWORD`; đặt `SEED_DEMO=false` khi thi thật.
+3. **Windows: nhấp đúp `start.bat`** (Linux/macOS: `./start.sh`; hoặc trong Docker Desktop chạy compose của thư mục này).
+   Lần đầu mất vài phút (tải SQL Server ~1,5 GB và build server).
+4. Mở tường lửa Windows cho 3 cổng TCP **2203, 1702, 2009** (mạng riêng). Tắt: `stop.bat`.
+
+Dữ liệu nằm trong volume `mssql-data` (giữ lại khi tắt); xóa sạch để làm lại: `docker compose down -v`. Xem log: `docker compose logs -f exam_server`.
+
+### 3.1. Tên miền cho từng loại client
+Máy server nằm trong LAN nên **bản ghi DNS trỏ về IP LAN** của máy server (vd. `192.168.1.10`):
+
+| Loại | Tên | Giá trị |
+|---|---|---|
+| A | `admin.ngdhiep-fithau.id.vn` | `192.168.1.10` |
+| A | `proctor.ngdhiep-fithau.id.vn` | `192.168.1.10` |
+| A | `student.ngdhiep-fithau.id.vn` | `192.168.1.10` |
+
+(Đặt IP LAN tĩnh / giữ chỗ DHCP cho laptop server. Một số router chặn phân giải tên miền công khai ra IP riêng – "DNS rebind protection";
+nếu máy client không phân giải được, thêm 3 dòng vào file `hosts` của máy client hoặc tắt tính năng đó.)
+Chưa muốn dùng DNS: đặt `server.host=<IP LAN>` trong `client.properties` (xem `client.properties.example`).
+
+### 3.2. Bật TLS (tùy chọn)
+- **Chứng chỉ thật (Let's Encrypt):** vì server không mở ra Internet, dùng thử thách **DNS-01** để xin một chứng chỉ cho cả ba tên miền
+  (hoặc wildcard `*.ngdhiep-fithau.id.vn`), ví dụ `certbot certonly --manual --preferred-challenges dns -d "*.ngdhiep-fithau.id.vn"`.
+  Chép `fullchain.pem` và `privkey.pem` vào thư mục `certs/`, chạy lại `start.bat` – server tự bật TLS cho cả 3 cổng.
+  Trên client đặt `tls.enabled=true` và **dùng tên miền** (không dùng IP) trong `client.properties`. Chứng chỉ hết hạn sau 90 ngày, cần xin lại.
+- **Chứng chỉ tự ký:** `scripts/gen_cert.sh 192.168.1.10` → `server.p12` (chép vào `certs/`) và `client_truststore.p12` (chép cho mọi client, đặt `tls.truststore=` trong `client.properties`).
+- Không có file trong `certs/` thì server chạy không mã hóa (chấp nhận được trong mạng LAN phòng thi riêng).
+
+## 4. Chạy ứng dụng client
+Build một lần: `mvn clean package` (cần JDK 17 + Maven). Kết quả: `exam_admin/target/exam_admin.jar`, `exam_client/target/exam_client.jar`
+(jar kèm JavaFX của hệ điều hành đang build – build trên Windows để chạy ở máy Windows).
+```bash
+java -jar exam_admin/target/exam_admin.jar     # quản trị / giám thị: chọn vai trò ở màn hình đăng nhập
+java -jar exam_client/target/exam_client.jar   # thí sinh
+```
+Mặc định mỗi vai trò kết nối tới tên miền + cổng ở bảng mục 0; đổi trong `client.properties` hoặc ngay trên màn hình đăng nhập.
+Khi phát triển: `mvn -pl exam_admin javafx:run`, `mvn -pl exam_client javafx:run`.
+
+### Chạy server không dùng Docker
+Chép `server.properties.example` thành `server.properties`, sửa `db.url/db.user/db.password`, rồi `java -jar exam_server/target/exam_server.jar`.
+Tham số: `--admin-port --proctor-port --student-port --db-url --db-user --db-pass --tls <p12> <mật khẩu>`.
+Server tự tạo database `ExamDB` (tài khoản cần quyền `CREATE DATABASE`, hoặc tạo sẵn bằng SSMS), các bảng và nâng cấp lược đồ cũ.
+
+### Tài khoản mẫu (chỉ khi `SEED_DEMO=true` và CSDL còn trống)
+| Vai trò | Cổng | Tài khoản | Mật khẩu |
+|---|---|---|---|
+| Quản trị | 2203 | `admin` | `ADMIN_PASSWORD` (mặc định `admin123`) |
+| Giám thị | 1702 | `giamthi1` | `123456` |
+| Thí sinh | 2009 | `SV001` … `SV060` | `123456` |
+
+Kèm kỳ thi mẫu, phòng `P101` (giám thị `giamthi1` + 60 thí sinh đã được phân) và 10 câu hỏi. Với `SEED_DEMO=false` chỉ có tài khoản `admin`.
+
+## 5. Quy trình một buổi thi
+**Quản trị (cổng 2203):**
+1. Tab *Tài khoản*: *+ Tạo giám thị*; *+ Tạo thí sinh* hoặc *Nhập danh sách CSV...* (`students_sample.csv`).
+2. Tab *Ngân hàng câu hỏi*: thêm tay hoặc *Nhập từ file...* (CSV / Word / PDF / TXT, có bước xem trước với Word/PDF/TXT).
+3. Tab *Kỳ thi & phòng thi*: *+ Kỳ thi*, rồi *+ Phòng thi* cho kỳ thi đó (số câu, thời lượng...; đề rút ngẫu nhiên từ ngân hàng).
+4. Tab *Phân công phòng thi*: chọn phòng → *Chọn giám thị...* và *+ Thêm thí sinh...* (theo mã SV hoặc theo lớp).
+
+**Giám thị (cổng 1702)** – chỉ thấy phòng của mình: *Mở phòng* → (thí sinh đăng nhập, vào phòng, chờ) → *▶ Bắt đầu* → *Theo dõi*
+(online/offline, tiến độ, số lần mất tiêu điểm, điểm; cột thông báo vi phạm; *Gia hạn*, *Kết thúc sớm*) → *Bảng điểm* → *Xuất CSV...*.
+Các phòng của cùng một kỳ thi bắt đầu độc lập, mỗi giám thị bắt đầu phòng của mình.
+
+**Thí sinh (cổng 2009):** đăng nhập (mã SV, mật khẩu, mã phòng) → chờ → làm bài (chọn, đổi đáp án, ⚑ đánh dấu, phím ← → và A–F) →
+*Nộp bài* hoặc tự nộp khi hết giờ → màn hình điểm với số câu đúng / sai / chưa làm và bảng từng câu.
+Nếu rời khỏi cửa sổ thi (Alt+Tab, mở ứng dụng khác) khi đang làm bài: màn hình cảnh báo đỏ hiện ra và giám thị thấy thông báo ngay.
+Đáp án đúng của từng câu chỉ hiện khi cả phòng thi đã kết thúc (để thí sinh nộp sớm không lộ đáp án cho người còn đang làm); bấm *Cập nhật* để tải lại.
+
+### Thêm thí sinh trực tiếp vào CSDL (SQL)
+Mật khẩu có thể ghi dạng `plain:<mật khẩu>`; server tự băm lại ở lần đăng nhập đầu tiên.
+```sql
+INSERT INTO students(student_code, full_name, class_name, password_hash, salt, created_at)
+VALUES ('SV100', N'Nguyễn Văn A', N'DHTI15A1', 'plain:123456', '', DATEDIFF_BIG(MILLISECOND, '1970-01-01', SYSUTCDATETIME()));
+-- Phân vào phòng (exam_id lấy ở bảng exams):
+INSERT INTO room_students(exam_id, student_id) SELECT 1, id FROM students WHERE student_code = 'SV100';
+```
+
+### Định dạng file câu hỏi
+**CSV (UTF-8)**
+```
+content,topic,A,B,C,D,correct
+"Cổng mặc định của HTTP là?",HTTP,21,25,80,443,C
+```
+**Word / PDF / TXT** – mỗi câu theo mẫu (xem `questions_sample.txt`); đáp án bằng dòng `Đáp án: B`, hoặc dấu `*` đầu phương án, hoặc `(*)` cuối phương án; tối đa 4 phương án; dòng `Chủ đề: ...` đặt chủ đề:
+```
+Chủ đề: Mạng máy tính
+Câu 1: TCP hoạt động ở tầng nào?
+A. Tầng vật lý
+B. Tầng giao vận
+C. Tầng ứng dụng
+D. Tầng liên kết
+Đáp án: B
+```
+PDF phải là PDF có lớp chữ (không phải ảnh quét). Dòng/câu không nhận dạng được được bỏ qua và báo lại.
+
+### Định dạng CSV thí sinh
+```
+student_code,full_name,class_name,password
+SV101,Nguyễn Văn A,DHTI15A1,
+```
+Cột `password` có thể bỏ trống = `123456` cho thí sinh mới (thí sinh đã có thì giữ mật khẩu cũ). Mã SV đã tồn tại sẽ được cập nhật họ tên/lớp.
+
+## 5. Đáp ứng yêu cầu đề bài
+
+| Yêu cầu | Cách làm |
+|---|---|
+| CSDL | SQL Server qua JDBC (`mssql-jdbc`); pool kết nối tự viết (`ConnectionPool`), `READ_COMMITTED_SNAPSHOT`, tự chạy lại transaction khi deadlock |
+| TCP, không framework web | `ServerSocket`/`Socket` (+ `SSLSocket`), JSON một dòng (Gson) – `LineConnection` |
+| Đa luồng, an toàn luồng | `ThreadPoolExecutor` mỗi cổng (thí sinh tối đa 300 kết nối), `ScheduledExecutorService` (giờ thi, heartbeat); `ConcurrentHashMap`, `ReentrantLock` cho phòng thi, `synchronized` theo từng bài làm, `UPDATE ... WHERE status='IN_PROGRESS'` |
+| ≥ 50 client / phòng | Kiểm thử 50 thí sinh đồng thời (có và không có TLS), 500/500 đáp án được lưu |
+| Thời gian do server quản lý | `endsAt` duy nhất trên server; client chỉ hiển thị, bù lệch giờ bằng `serverTime`; `TIME_SYNC` 10 s |
+| Không gửi đề trước giờ | Câu hỏi chỉ nạp vào bộ nhớ và gửi khi giám thị bấm Bắt đầu |
+| Xáo đề nhưng chấm đúng | Thứ tự riêng từng thí sinh lưu trong `attempts`; chấm theo `optionId` |
+| Tự lưu đáp án | Mỗi lần chọn gửi `ANSWER` → UPSERT ngay; client giữ đáp án chưa ACK để gửi lại |
+| Heartbeat 5 s / timeout 15 s | Client PING 5 s; `HeartbeatMonitor` quét 5 s, ngắt kết nối im lặng > 15 s |
+| Vào lại sau rớt mạng | Client tự kết nối lại → đăng nhập → vào phòng → nhận đúng đề, đáp án, câu đánh dấu, giờ còn lại |
+| Một tài khoản – một phiên | `SessionManager` dùng `ConcurrentHashMap.putIfAbsent` |
+| Mật khẩu băm | SHA-256 + salt 16 byte, lặp 10.000 vòng, so sánh thời gian hằng |
+| Server khởi động lại | `RecoveryService` dựng lại phòng từ CSDL; kỳ thi đã quá giờ được tự nộp ngay |
+| Nhiều người nộp cùng lúc khi hết giờ | Chấm cả phòng, ghi trong 1 transaction; mỗi bài chỉ chấm đúng 1 lần |
+| Vào muộn | Cấu hình theo kỳ thi: cho vào (nhận thời gian còn lại) hoặc `LATE_JOIN_DENIED` |
+| Ghi log | `event_logs`: đăng nhập, mất kết nối, vào lại, nộp bài, mất tiêu điểm cửa sổ, TLS bị từ chối... |
+| Mã hóa | TLS 1.2/1.3 (tùy chọn): chứng chỉ thật Let's Encrypt hoặc chứng chỉ tự ký ghim trong truststore |
+| Phân quyền theo cổng | Mỗi cổng chỉ nhận đúng một vai trò (2203 quản trị, 1702 giám thị, 2009 thí sinh); đăng nhập sai cổng bị từ chối, sai quá 5 lần bị ngắt |
+| Giám thị chỉ vào phòng được phân | `RoomGuard` kiểm tra bảng `room_proctors` ở mọi thao tác theo dõi/bắt đầu/kết thúc/bảng điểm; giám thị không có API ngân hàng câu hỏi |
+| Thí sinh chỉ vào phòng được phân | `JOIN_ROOM` kiểm tra bảng `room_students` (`NOT_ASSIGNED`) |
+| Mỗi phòng bắt đầu độc lập | Mỗi phòng là một `ExamRoom` riêng với giờ bắt đầu, đề xáo riêng; giám thị phụ trách phòng nào thì bấm ▶ Bắt đầu phòng đó |
+| Cảnh báo rời cửa sổ thi | Server gửi `WARNING` cho thí sinh (màn hình đỏ phủ lên bài thi) và `VIOLATION` vào cột "Thông báo vi phạm" của giám thị |
+
+## 6. Kiểm thử
+- Unit test: `mvn test` (JSON một dòng, CSV, xáo đề + chấm điểm, đọc câu hỏi từ văn bản, cấu hình cổng).
+- Kịch bản thủ công: `docs/test_plan.md`.
+
+## 7. Hạn chế đã biết
+- Thời gian server tắt vẫn bị tính vào giờ thi (giữ `endsAt` cũ); giám thị dùng *Gia hạn* để bù.
+- Ứng dụng quản trị/giám thị chưa tự kết nối lại; khi mất kết nối sẽ quay về màn hình đăng nhập.
+- Máy thí sinh tắt đột ngột có thể phải chờ tối đa 15 giây mới đăng nhập lại được.
+- Mã phòng là duy nhất trên toàn hệ thống (không dùng lại mã của phòng đã kết thúc).
+- Sửa nội dung câu hỏi đã dùng trong phòng đã kết thúc sẽ thay đổi nội dung khi xem lại (điểm đã lưu không đổi).
+- Phát hiện "mất tiêu điểm" chỉ dựa trên sự kiện cửa sổ JavaFX; không chặn được chụp màn hình hay máy thứ hai.
+- Chưa có chức năng đổi mật khẩu / khóa tài khoản trong giao diện; việc này làm trực tiếp trong CSDL.
+- Nhập PDF chỉ đọc được PDF có lớp chữ; bố cục nhiều cột hoặc bảng có thể làm sai thứ tự câu – nên xem trước khi nhập.

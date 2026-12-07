@@ -1,0 +1,136 @@
+package vn.ltm.exam.server;
+
+import vn.ltm.exam.common.model.Enums.Role;
+import vn.ltm.exam.common.net.Endpoints;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.Properties;
+
+/**
+ * Cấu hình server. Mỗi vai trò có một CỔNG riêng (mặc định: quản trị 2203, giám thị 1702, thí sinh 2009).
+ *
+ * Nguồn (ưu tiên từ dưới lên, nguồn sau ghi đè nguồn trước):
+ *  1. Mặc định.
+ *  2. File server.properties trong thư mục chạy:
+ *       port.admin=2203
+ *       port.proctor=1702
+ *       port.student=2009
+ *       db.url=jdbc:sqlserver://localhost:1433;databaseName=ExamDB;encrypt=true;trustServerCertificate=true
+ *       db.user=sa
+ *       db.password=...
+ *       tls.keystore=server.p12        (bỏ trống = không mã hóa)
+ *       tls.password=changeit
+ *       admin.password=admin123        (mật khẩu của tài khoản admin tạo ở lần chạy đầu)
+ *       seed.demo=true                 (tạo dữ liệu mẫu ở lần chạy đầu)
+ *  3. Biến môi trường (dùng trong Docker): ADMIN_PORT, PROCTOR_PORT, STUDENT_PORT, DB_URL, DB_USER, DB_PASSWORD,
+ *     TLS_KEYSTORE, TLS_PASSWORD, ADMIN_PASSWORD, SEED_DEMO.
+ *  4. Tham số dòng lệnh:
+ *       java -jar exam_server.jar [--admin-port N] [--proctor-port N] [--student-port N]
+ *                                 [--tls keystore.p12 matkhau] [--db-url URL] [--db-user USER] [--db-pass PASS]
+ */
+public record ServerConfig(int adminPort, int proctorPort, int studentPort,
+                           String dbUrl, String dbUser, String dbPassword,
+                           Path keyStore, String keyPassword,
+                           String adminPassword, boolean seedDemo) {
+
+    public static final String FILE = "server.properties";
+    public static final String DEFAULT_DB_URL =
+            "jdbc:sqlserver://localhost:1433;databaseName=ExamDB;encrypt=true;trustServerCertificate=true";
+    /** Mỗi kết nối chiếm 1 luồng (blocking I/O). */
+    public static final int MAX_STUDENT_CLIENTS = 300;
+    public static final int MAX_PROCTOR_CLIENTS = 100;
+    public static final int MAX_ADMIN_CLIENTS = 20;
+    public static final String DEFAULT_ADMIN_PASSWORD = "admin123";
+
+    public boolean tls() {
+        return keyStore != null;
+    }
+
+    public int portOf(Role role) {
+        return switch (role) {
+            case ADMIN -> adminPort;
+            case PROCTOR -> proctorPort;
+            case STUDENT -> studentPort;
+        };
+    }
+
+    public int maxClientsOf(Role role) {
+        return switch (role) {
+            case ADMIN -> MAX_ADMIN_CLIENTS;
+            case PROCTOR -> MAX_PROCTOR_CLIENTS;
+            case STUDENT -> MAX_STUDENT_CLIENTS;
+        };
+    }
+
+    public static ServerConfig fromArgs(String[] args) {
+        return fromSources(args, System.getenv());
+    }
+
+    static ServerConfig fromSources(String[] args, Map<String, String> env) {
+        Properties p = new Properties();
+        Path file = Path.of(FILE);
+        if (Files.isRegularFile(file)) {
+            try (InputStream in = Files.newInputStream(file)) {
+                p.load(in);
+            } catch (IOException e) {
+                throw new IllegalStateException("Không đọc được " + FILE + ": " + e.getMessage(), e);
+            }
+        }
+        int adminPort = port(env, "ADMIN_PORT", p, "port.admin", Endpoints.ADMIN_PORT);
+        int proctorPort = port(env, "PROCTOR_PORT", p, "port.proctor", Endpoints.PROCTOR_PORT);
+        int studentPort = port(env, "STUDENT_PORT", p, "port.student", Endpoints.STUDENT_PORT);
+        String dbUrl = text(env, "DB_URL", p, "db.url", DEFAULT_DB_URL);
+        String dbUser = text(env, "DB_USER", p, "db.user", "sa");
+        String dbPass = text(env, "DB_PASSWORD", p, "db.password", "");
+        String ks = text(env, "TLS_KEYSTORE", p, "tls.keystore", "");
+        String ksPass = text(env, "TLS_PASSWORD", p, "tls.password", "changeit");
+        String adminPass = text(env, "ADMIN_PASSWORD", p, "admin.password", DEFAULT_ADMIN_PASSWORD);
+        boolean seed = Boolean.parseBoolean(text(env, "SEED_DEMO", p, "seed.demo", "true"));
+
+        for (int i = 0; i < args.length; i++) {
+            switch (args[i]) {
+                case "--tls" -> {
+                    require(args, i, 2, "--tls <keystore.p12> <mật khẩu>");
+                    ks = args[++i];
+                    ksPass = args[++i];
+                }
+                case "--admin-port" -> { require(args, i, 1, "--admin-port <cổng>"); adminPort = Integer.parseInt(args[++i]); }
+                case "--proctor-port" -> { require(args, i, 1, "--proctor-port <cổng>"); proctorPort = Integer.parseInt(args[++i]); }
+                case "--student-port" -> { require(args, i, 1, "--student-port <cổng>"); studentPort = Integer.parseInt(args[++i]); }
+                case "--db-url" -> { require(args, i, 1, "--db-url <jdbc url>"); dbUrl = args[++i]; }
+                case "--db-user" -> { require(args, i, 1, "--db-user <tên>"); dbUser = args[++i]; }
+                case "--db-pass" -> { require(args, i, 1, "--db-pass <mật khẩu>"); dbPass = args[++i]; }
+                default -> throw new IllegalArgumentException("Tham số không hợp lệ: " + args[i]
+                        + " (cổng được đặt bằng --admin-port/--proctor-port/--student-port)");
+            }
+        }
+        if (adminPort == proctorPort || adminPort == studentPort || proctorPort == studentPort) {
+            throw new IllegalArgumentException("Ba cổng (quản trị/giám thị/thí sinh) phải khác nhau");
+        }
+        return new ServerConfig(adminPort, proctorPort, studentPort, dbUrl, dbUser, dbPass,
+                ks.isEmpty() ? null : Path.of(ks), ksPass, adminPass, seed);
+    }
+
+    private static String text(Map<String, String> env, String envKey, Properties p, String propKey, String def) {
+        String e = env.get(envKey);
+        if (e != null && !e.isBlank()) return e.trim();
+        return p.getProperty(propKey, def).trim();
+    }
+
+    private static int port(Map<String, String> env, String envKey, Properties p, String propKey, int def) {
+        return Integer.parseInt(text(env, envKey, p, propKey, String.valueOf(def)));
+    }
+
+    private static void require(String[] args, int i, int n, String usage) {
+        if (i + n >= args.length) throw new IllegalArgumentException("Cú pháp: " + usage);
+    }
+
+    /** URL để in log: ẩn mật khẩu nếu người dùng ghi password=... trong URL. */
+    public String dbUrlForLog() {
+        return dbUrl.replaceAll("(?i)(password=)[^;]*", "$1***");
+    }
+}

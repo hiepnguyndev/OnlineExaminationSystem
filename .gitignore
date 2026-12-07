@@ -1,0 +1,16 @@
+target/
+*.db
+*.db-wal
+*.db-shm
+.idea/
+*.iml
+.vscode/
+logs/
+# Không đưa khóa riêng / chứng chỉ / cấu hình máy lên Git
+*.p12
+*.cer
+client.properties
+server.properties
+.env
+certs/*.pem
+certs/*.key

@@ -1,0 +1,18 @@
+Chủ đề: Mạng máy tính
+
+Câu 1: TCP hoạt động ở tầng nào của mô hình OSI?
+A. Tầng vật lý
+B. Tầng giao vận
+C. Tầng ứng dụng
+D. Tầng liên kết dữ liệu
+Đáp án: B
+
+Câu 2: Cổng mặc định của HTTPS là?
+A. 21
+B. 80
+*C. 443
+D. 25
+
+Câu 3: UDP có thiết lập kết nối trước khi gửi dữ liệu không?
+A. Có
+B. Không (*)
