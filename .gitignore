@@ -18,3 +18,7 @@ certs/*.key
 # Chứng chỉ Let's Encrypt và token Cloudflare
 certs/le/
 cloudflare.ini
+
+# Khóa Cloudflare Tunnel - không đưa vào git
+cloudflared/*.json
+cloudflared/*.pem

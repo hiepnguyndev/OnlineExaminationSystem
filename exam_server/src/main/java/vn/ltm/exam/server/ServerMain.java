@@ -21,6 +21,8 @@ import vn.ltm.exam.server.log.EventLogger;
 import vn.ltm.exam.server.net.ExamServer;
 import vn.ltm.exam.server.net.HeartbeatMonitor;
 import vn.ltm.exam.server.net.WebGateway;
+import vn.ltm.exam.common.protocol.MessageType;
+import vn.ltm.exam.server.service.ImportService;
 import vn.ltm.exam.server.room.ExamRoomManager;
 import vn.ltm.exam.server.service.AccountService;
 import vn.ltm.exam.server.service.AuthService;
@@ -89,14 +91,20 @@ public class ServerMain {
         new StudentExamHandler(ctx).register(router);
         new ExamAdminHandler(ctx, new ExamService(exams, series, logger)).register(router);
         QuestionDao questions = new QuestionDao(db);
-        new QuestionAdminHandler(questions, new QuestionService(questions, logger)).register(router);
-        new AccountAdminHandler(new AccountService(users, assignments, exams, logger), series, logger).register(router);
+        QuestionService questionService = new QuestionService(questions, logger);
+        AccountService accountService = new AccountService(users, assignments, exams, logger);
+        new QuestionAdminHandler(questions, questionService).register(router);
+        new AccountAdminHandler(accountService, series, logger).register(router);
+        ImportService imports = new ImportService(questionService, accountService);
+        router.register(MessageType.UPLOAD_TOKEN, MessageRouter.Access.ADMIN, (client, msg) ->
+                client.send(MessageType.UPLOAD_TOKEN_RESULT, msg.getReqId(), java.util.Map.of("token",
+                        imports.issueToken(client.session().userId(), client.session().username()))));
 
         List<ExamServer> servers = List.of(
                 new ExamServer(config, ctx, Role.ADMIN),
                 new ExamServer(config, ctx, Role.PROCTOR),
                 new ExamServer(config, ctx, Role.STUDENT));
-        WebGateway web = config.webPort() > 0 ? new WebGateway(config, ctx) : null;
+        WebGateway web = config.webPort() > 0 ? new WebGateway(config, ctx, imports) : null;
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             Console.OUT.println("[Server] Đang tắt...");
             if (web != null) web.stop();

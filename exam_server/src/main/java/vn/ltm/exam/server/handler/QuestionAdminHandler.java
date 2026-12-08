@@ -6,6 +6,7 @@ import vn.ltm.exam.common.dto.Dtos.QuestionListRequest;
 import vn.ltm.exam.common.dto.Dtos.QuestionListResult;
 import vn.ltm.exam.common.dto.Dtos.QuestionSaveRequest;
 import vn.ltm.exam.common.dto.Dtos.QuestionSaved;
+import vn.ltm.exam.common.dto.Dtos.TopicListResult;
 import vn.ltm.exam.common.protocol.Message;
 import vn.ltm.exam.common.protocol.MessageType;
 import vn.ltm.exam.server.dao.QuestionDao;
@@ -28,6 +29,8 @@ public class QuestionAdminHandler {
 
     public void register(MessageRouter router) {
         router.register(MessageType.QUESTION_LIST, Access.ADMIN, this::list);
+        router.register(MessageType.TOPIC_LIST, Access.ADMIN, (client, msg) ->
+                client.send(MessageType.TOPIC_LIST_RESULT, msg.getReqId(), new TopicListResult(dao.topicStats())));
         router.register(MessageType.QUESTION_CREATE, Access.ADMIN, this::create);
         router.register(MessageType.QUESTION_UPDATE, Access.ADMIN, this::update);
         router.register(MessageType.QUESTION_DELETE, Access.ADMIN, this::delete);

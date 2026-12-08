@@ -16,6 +16,7 @@ import vn.ltm.exam.common.dto.Dtos.MonitorSnapshot;
 import vn.ltm.exam.common.dto.Dtos.MonitorUpdate;
 import vn.ltm.exam.common.dto.Dtos.QuestionListResult;
 import vn.ltm.exam.common.dto.Dtos.QuestionSaved;
+import vn.ltm.exam.common.dto.Dtos.TopicListResult;
 import vn.ltm.exam.common.dto.Dtos.Results;
 
 import java.util.List;
@@ -28,6 +29,7 @@ public interface AdminListener {
     default void onExams(List<ExamDto> exams) { }
     default void onExamUpdated(ExamUpdated update) { }
     default void onQuestions(QuestionListResult result) { }
+    default void onTopics(TopicListResult result) { }
     default void onQuestionSaved(QuestionSaved saved) { }
     default void onImportResult(CsvImportResult result) { }
     default void onMonitorSnapshot(MonitorSnapshot snapshot) { }

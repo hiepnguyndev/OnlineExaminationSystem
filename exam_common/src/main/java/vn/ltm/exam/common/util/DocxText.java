@@ -23,8 +23,8 @@ import java.util.zip.ZipInputStream;
  * .docx là file zip, nội dung nằm trong word/document.xml (mỗi đoạn = thẻ w:p, chữ = thẻ w:t).
  */
 public final class DocxText {
-    /** Chặn "zip bomb": phần document.xml giải nén tối đa 30 MB. */
-    private static final long MAX_XML_BYTES = 30L * 1024 * 1024;
+    /** Chặn "zip bomb": phần document.xml giải nén tối đa 100 MB. */
+    private static final long MAX_XML_BYTES = 100L * 1024 * 1024;
 
     private DocxText() { }
 

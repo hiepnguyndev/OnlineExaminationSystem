@@ -114,12 +114,15 @@ public class ExamDao {
         }
     }
 
-    /** Số câu hỏi còn dùng được trong ngân hàng (lọc theo chủ đề nếu có). */
-    public int countAvailableQuestions(String topic) {
-        String sql = "SELECT COUNT(*) FROM questions WHERE is_deleted = 0 AND (? IS NULL OR topic = ?)";
+    /** Số câu hỏi còn dùng được trong ngân hàng (lọc theo chủ đề và mức độ nếu có). */
+    public int countAvailableQuestions(String topic, Integer level) {
+        String sql = "SELECT COUNT(*) FROM questions WHERE is_deleted = 0 AND (? IS NULL OR topic = ?) "
+                + "AND (? IS NULL OR difficulty = ?)";
         try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, topic);
             ps.setString(2, topic);
+            ps.setObject(3, level, java.sql.Types.INTEGER);
+            ps.setObject(4, level, java.sql.Types.INTEGER);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? rs.getInt(1) : 0;
             }
@@ -134,7 +137,7 @@ public class ExamDao {
      */
     public long create(String name, String roomCode, int durationMinutes, int questionCount,
                        boolean shuffleQuestions, boolean shuffleOptions, boolean allowLateJoin,
-                       String topic, Long seriesId, long adminId, long now) {
+                       String topic, int[] perLevel, Long seriesId, long adminId, long now) {
         return db.inTransaction(c -> {
             long examId;
             try (PreparedStatement ps = c.prepareStatement(
@@ -160,19 +163,28 @@ public class ExamDao {
             }
             try (PreparedStatement pick = c.prepareStatement(
                          "SELECT TOP (?) id FROM questions WHERE is_deleted = 0 AND (? IS NULL OR topic = ?) "
+                                 + "AND (? IS NULL OR difficulty = ?) "
                                  + "ORDER BY NEWID()");                 // NEWID(): thứ tự ngẫu nhiên trong SQL Server
                  PreparedStatement ins = c.prepareStatement(
                          "INSERT INTO exam_questions(exam_id, question_id, order_no) VALUES (?,?,?)")) {
-                pick.setInt(1, questionCount);
-                pick.setString(2, topic);
-                pick.setString(3, topic);
                 int order = 0;
-                try (ResultSet rs = pick.executeQuery()) {
-                    while (rs.next()) {
-                        ins.setLong(1, examId);
-                        ins.setLong(2, rs.getLong(1));
-                        ins.setInt(3, order++);
-                        ins.addBatch();
+                // Không phân mức: 1 lượt rút; có phân mức: mỗi mức một lượt (đề gốc xếp dễ -> khó)
+                for (int i = 0; i < (perLevel == null ? 1 : perLevel.length); i++) {
+                    int need = perLevel == null ? questionCount : perLevel[i];
+                    if (need == 0) continue;
+                    Integer level = perLevel == null ? null : i + 1;
+                    pick.setInt(1, need);
+                    pick.setString(2, topic);
+                    pick.setString(3, topic);
+                    pick.setObject(4, level, java.sql.Types.INTEGER);
+                    pick.setObject(5, level, java.sql.Types.INTEGER);
+                    try (ResultSet rs = pick.executeQuery()) {
+                        while (rs.next()) {
+                            ins.setLong(1, examId);
+                            ins.setLong(2, rs.getLong(1));
+                            ins.setInt(3, order++);
+                            ins.addBatch();
+                        }
                     }
                 }
                 ins.executeBatch();

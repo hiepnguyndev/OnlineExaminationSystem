@@ -2,9 +2,9 @@
 .root {
     -fx-font-family: "Segoe UI", "Noto Sans", "DejaVu Sans", sans-serif;
     -fx-font-size: 14px;
-    -fx-background-color: #f5f7fb;
+    -fx-background-color: #f3f8fc;
 }
-.title { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #1f3a68; }
+.title { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #015ca2; }
 .subtitle, .muted { -fx-text-fill: #6b7280; }
 .ok { -fx-text-fill: #15803d; -fx-font-weight: bold; }
 .warn { -fx-text-fill: #c2410c; -fx-font-weight: bold; }
@@ -12,12 +12,12 @@
 .login { -fx-background-color: white; }
 
 .button { -fx-background-radius: 6; -fx-padding: 7 14 7 14; -fx-cursor: hand; }
-.button.primary { -fx-background-color: #2563eb; -fx-text-fill: white; -fx-font-weight: bold; }
-.button.primary:hover { -fx-background-color: #1d4ed8; }
+.button.primary { -fx-background-color: #015ca2; -fx-text-fill: white; -fx-font-weight: bold; }
+.button.primary:hover { -fx-background-color: #014a82; }
 .button.danger { -fx-background-color: #dc2626; -fx-text-fill: white; -fx-font-weight: bold; }
 .button.danger:hover { -fx-background-color: #b91c1c; }
 
-.topbar { -fx-background-color: #1f3a68; }
+.topbar { -fx-background-color: #015ca2; }
 .topbar .label { -fx-text-fill: white; }
 .topbar .ok { -fx-text-fill: #86efac; }
 .topbar .warn { -fx-text-fill: #fdba74; }
@@ -26,7 +26,7 @@
          -fx-background-color: rgba(255,255,255,0.15); -fx-background-radius: 6; -fx-padding: 2 12 2 12; }
 .topbar .clock-warn { -fx-text-fill: #fecaca; -fx-background-color: #b91c1c; }
 
-.sidebar { -fx-background-color: white; -fx-border-color: #e5e7eb; -fx-border-width: 0 1 0 0; }
+.sidebar { -fx-background-color: white; -fx-border-color: #d3e2ef; -fx-border-width: 0 1 0 0; }
 .legend { -fx-font-size: 12px; -fx-text-fill: #6b7280; }
 .legend-box { -fx-min-width: 14; -fx-min-height: 14; -fx-max-width: 14; -fx-max-height: 14;
               -fx-background-color: #eef2f7; -fx-border-color: #cbd5e1; }
@@ -38,14 +38,24 @@
 .nav-btn.answered { -fx-background-color: #22c55e; -fx-text-fill: white; -fx-border-color: #16a34a; }
 .nav-btn.pending { -fx-background-color: #facc15; -fx-border-color: #ca8a04; }
 .nav-btn.flagged { -fx-border-color: #f97316; -fx-border-width: 2; }
-.nav-btn.current { -fx-effect: dropshadow(gaussian, #2563eb, 6, 0.6, 0, 0); -fx-font-weight: bold; }
+.nav-btn.current { -fx-effect: dropshadow(gaussian, #015ca2, 6, 0.6, 0, 0); -fx-font-weight: bold; }
 
-.q-header { -fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #2563eb; }
+.q-header { -fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #015ca2; }
 .q-text { -fx-font-size: 18px; -fx-text-fill: #111827; }
 .option { -fx-font-size: 16px; -fx-padding: 8 10 8 10; -fx-background-color: white;
-          -fx-background-radius: 6; -fx-border-color: #e5e7eb; -fx-border-radius: 6; }
-.option:selected { -fx-background-color: #dbeafe; -fx-border-color: #2563eb; }
+          -fx-background-radius: 6; -fx-border-color: #d3e2ef; -fx-border-radius: 6; }
+.option:selected { -fx-background-color: #e6f1fa; -fx-border-color: #015ca2; }
 .notice { -fx-background-color: #fff7ed; -fx-border-color: #fdba74; -fx-padding: 8 12 8 12;
           -fx-background-radius: 6; -fx-border-radius: 6; -fx-text-fill: #9a3412; }
-.bottombar { -fx-background-color: white; -fx-border-color: #e5e7eb; -fx-border-width: 1 0 0 0; }
-.score { -fx-font-size: 64px; -fx-font-weight: bold; -fx-text-fill: #2563eb; }
+.bottombar { -fx-background-color: white; -fx-border-color: #d3e2ef; -fx-border-width: 1 0 0 0; }
+.score { -fx-font-size: 64px; -fx-font-weight: bold; -fx-text-fill: #015ca2; }
+
+/* Chủ đề xanh – trắng theo logo */
+.root { -fx-accent: #015ca2; -fx-focus-color: #015ca2; -fx-faint-focus-color: #015ca222; }
+.tab-pane .tab-header-area .tab-header-background { -fx-background-color: #015ca2; }
+.tab-pane .tab { -fx-background-color: #014a82; -fx-background-insets: 0 1 0 0; }
+.tab-pane .tab .tab-label { -fx-text-fill: white; }
+.tab-pane .tab:selected { -fx-background-color: white; }
+.tab-pane .tab:selected .tab-label { -fx-text-fill: #015ca2; -fx-font-weight: bold; }
+.table-view .column-header, .table-view .filler { -fx-background-color: #e6f1fa; -fx-border-color: #d3e2ef; -fx-border-width: 0 1 1 0; }
+.table-view .column-header .label { -fx-text-fill: #015ca2; }

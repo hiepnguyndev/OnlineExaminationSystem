@@ -2,27 +2,37 @@
 .root {
     -fx-font-family: "Segoe UI", "Noto Sans", "DejaVu Sans", sans-serif;
     -fx-font-size: 13px;
-    -fx-background-color: #f5f7fb;
+    -fx-background-color: #f3f8fc;
 }
-.title { -fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #1f3a68; }
-.h2 { -fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #1f3a68; }
+.title { -fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #015ca2; }
+.h2 { -fx-font-size: 16px; -fx-font-weight: bold; -fx-text-fill: #015ca2; }
 .muted { -fx-text-fill: #6b7280; }
 .ok { -fx-text-fill: #15803d; -fx-font-weight: bold; }
 .warn { -fx-text-fill: #c2410c; -fx-font-weight: bold; }
 .error { -fx-text-fill: #b91c1c; }
 .button { -fx-background-radius: 5; -fx-cursor: hand; }
-.button.primary { -fx-background-color: #2563eb; -fx-text-fill: white; -fx-font-weight: bold; }
+.button.primary { -fx-background-color: #015ca2; -fx-text-fill: white; -fx-font-weight: bold; }
 .button.primary:disabled { -fx-opacity: 0.45; }
 .button.danger { -fx-background-color: #dc2626; -fx-text-fill: white; -fx-font-weight: bold; }
 .button.danger:disabled { -fx-opacity: 0.45; }
-.clock { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #1f3a68;
+.clock { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #015ca2;
          -fx-font-family: "DejaVu Sans Mono", monospace; }
-.statusbar { -fx-background-color: #1f3a68; }
+.statusbar { -fx-background-color: #015ca2; }
 .statusbar .label { -fx-text-fill: white; }
 .tab-pane .tab { -fx-padding: 4 14 4 14; }
 .table-row-cell.row-offline { -fx-background-color: #fee2e2; }
 .table-row-cell.row-done { -fx-background-color: #dcfce7; }
 .table-row-cell.row-focus { -fx-background-color: #ffedd5; }
 .table-row-cell.row-offline:selected, .table-row-cell.row-done:selected, .table-row-cell.row-focus:selected {
-    -fx-background-color: #93c5fd;
+    -fx-background-color: #a9d0f0;
 }
+
+/* Chủ đề xanh – trắng theo logo */
+.root { -fx-accent: #015ca2; -fx-focus-color: #015ca2; -fx-faint-focus-color: #015ca222; }
+.tab-pane .tab-header-area .tab-header-background { -fx-background-color: #015ca2; }
+.tab-pane .tab { -fx-background-color: #014a82; -fx-background-insets: 0 1 0 0; }
+.tab-pane .tab .tab-label { -fx-text-fill: white; }
+.tab-pane .tab:selected { -fx-background-color: white; }
+.tab-pane .tab:selected .tab-label { -fx-text-fill: #015ca2; -fx-font-weight: bold; }
+.table-view .column-header, .table-view .filler { -fx-background-color: #e6f1fa; -fx-border-color: #d3e2ef; -fx-border-width: 0 1 1 0; }
+.table-view .column-header .label { -fx-text-fill: #015ca2; }

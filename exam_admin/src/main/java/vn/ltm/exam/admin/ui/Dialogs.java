@@ -27,6 +27,8 @@ import vn.ltm.exam.common.dto.Dtos.SeriesDto;
 import vn.ltm.exam.common.dto.Dtos.StudentCreateRequest;
 import vn.ltm.exam.common.dto.Dtos.QuestionAdminDto;
 import vn.ltm.exam.common.dto.Dtos.QuestionSaveRequest;
+import vn.ltm.exam.common.dto.Dtos.TopicStat;
+import vn.ltm.exam.common.util.Levels;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -49,6 +51,9 @@ final class Dialogs {
         content.setPrefRowCount(3);
         content.setWrapText(true);
         TextField topic = new TextField(question == null || question.topic() == null ? "" : question.topic());
+        ComboBox<String> level = new ComboBox<>();
+        level.getItems().addAll(Levels.label(Levels.EASY), Levels.label(Levels.MEDIUM), Levels.label(Levels.HARD));
+        level.getSelectionModel().select(question == null ? Levels.MEDIUM - 1 : question.level() - 1);
         ToggleGroup correct = new ToggleGroup();
         List<TextField> options = new ArrayList<>();
         VBox optBox = new VBox(6);
@@ -71,7 +76,7 @@ final class Dialogs {
         hint.getStyleClass().add("muted");
 
         VBox box = new VBox(8, new Label("Nội dung câu hỏi"), content, new Label("Chủ đề"), topic,
-                new Label("Phương án"), hint, optBox, error);
+                new Label("Mức độ"), level, new Label("Phương án"), hint, optBox, error);
         box.setPadding(new Insets(10));
         box.setPrefWidth(560);
         d.getDialogPane().setContent(box);
@@ -97,12 +102,13 @@ final class Dialogs {
             List<String> opts = new ArrayList<>();
             for (TextField t : options) if (!t.getText().isBlank()) opts.add(t.getText().trim());
             return new QuestionSaveRequest(question == null ? null : question.questionId(), content.getText().trim(),
-                    topic.getText().trim(), opts, (Integer) correct.getSelectedToggle().getUserData());
+                    topic.getText().trim(), opts, (Integer) correct.getSelectedToggle().getUserData(),
+                    level.getSelectionModel().getSelectedIndex() + 1);
         });
         return d.showAndWait();
     }
 
-    static Optional<ExamCreateRequest> exam(List<SeriesDto> series, Long preselectSeries) {
+    static Optional<ExamCreateRequest> exam(List<SeriesDto> series, Long preselectSeries, List<TopicStat> topics) {
         Dialog<ExamCreateRequest> d = new Dialog<>();
         d.setTitle("Tạo phòng thi");
         d.setHeaderText("Mỗi phòng thi có giờ bắt đầu riêng; đề được rút ngẫu nhiên từ ngân hàng khi tạo phòng");
@@ -125,11 +131,45 @@ final class Dialogs {
         minutes.setEditable(true);
         Spinner<Integer> count = new Spinner<>(1, 500, 10);
         count.setEditable(true);
-        TextField topic = new TextField();
-        topic.setPromptText("Để trống = mọi chủ đề");
+        String anyTopic = "Tất cả môn";
+        ComboBox<String> topic = new ComboBox<>();
+        topic.getItems().add(anyTopic);
+        for (TopicStat t : topics) if (t.topic() != null) topic.getItems().add(t.topic());
+        topic.setValue(anyTopic);
+        Label available = new Label();
+        available.getStyleClass().add("muted");
+        Runnable showAvailable = () -> {
+            int easy = 0, medium = 0, hard = 0;
+            for (TopicStat t : topics) {
+                if (!anyTopic.equals(topic.getValue()) && !topic.getValue().equals(t.topic())) continue;
+                easy += t.easy();
+                medium += t.medium();
+                hard += t.hard();
+            }
+            available.setText("Đang có: " + easy + " dễ · " + medium + " trung bình · " + hard + " khó");
+        };
+        topic.setOnAction(e -> showAvailable.run());
+        showAvailable.run();
+        CheckBox byLevel = new CheckBox("Chia theo mức độ (Dễ / Trung bình / Khó)");
+        List<Spinner<Integer>> levels = new ArrayList<>();
+        HBox levelBox = new HBox(8);
+        for (int i = 0; i < 3; i++) {
+            Spinner<Integer> sp = new Spinner<>(0, 500, 0);
+            sp.setEditable(true);
+            sp.setPrefWidth(75);
+            sp.disableProperty().bind(byLevel.selectedProperty().not());
+            levels.add(sp);
+            levelBox.getChildren().add(sp);
+        }
+        Runnable split = () -> {
+            int[] parts = Levels.splitEvenly(count.getValue());
+            for (int i = 0; i < 3; i++) levels.get(i).getValueFactory().setValue(parts[i]);
+        };
+        byLevel.setOnAction(e -> split.run());
+        count.valueProperty().addListener((o, a, b) -> { if (byLevel.isSelected()) split.run(); });
         CheckBox shuffle = new CheckBox("Xáo thứ tự câu hỏi và đáp án cho từng thí sinh");
         shuffle.setSelected(true);
-        CheckBox late = new CheckBox("Cho phép vào muộn sau khi đã bắt đầu");
+        CheckBox late = new CheckBox("Cho phép vào muộn (tối đa 15 phút sau khi bắt đầu)");
         late.setSelected(true);
         Label error = new Label();
         error.getStyleClass().add("error");
@@ -144,7 +184,10 @@ final class Dialogs {
         g.addRow(r++, new Label("Mã phòng"), room);
         g.addRow(r++, new Label("Thời lượng (phút)"), minutes);
         g.addRow(r++, new Label("Số câu"), count);
-        g.addRow(r++, new Label("Chủ đề"), topic);
+        g.addRow(r++, new Label("Môn / chủ đề"), topic);
+        g.add(available, 1, r++);
+        g.add(byLevel, 0, r++, 2, 1);
+        g.addRow(r++, new Label("Dễ / TB / Khó"), levelBox);
         g.add(shuffle, 0, r++, 2, 1);
         g.add(late, 0, r++, 2, 1);
         g.add(error, 0, r, 2, 1);
@@ -161,8 +204,11 @@ final class Dialogs {
         });
         d.setResultConverter(bt -> bt != ButtonType.OK ? null : new ExamCreateRequest(name.getText().trim(),
                 room.getText().trim(), minutes.getValue(), count.getValue(), shuffle.isSelected(), shuffle.isSelected(),
-                late.isSelected(), topic.getText().isBlank() ? null : topic.getText().trim(),
-                seriesBox.getValue().seriesId()));
+                late.isSelected(), anyTopic.equals(topic.getValue()) ? null : topic.getValue(),
+                seriesBox.getValue().seriesId(),
+                byLevel.isSelected() ? levels.get(0).getValue() : null,
+                byLevel.isSelected() ? levels.get(1).getValue() : null,
+                byLevel.isSelected() ? levels.get(2).getValue() : null));
         return d.showAndWait();
     }
 

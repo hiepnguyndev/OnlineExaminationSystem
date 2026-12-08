@@ -2,6 +2,7 @@ package vn.ltm.exam.server.service;
 
 import vn.ltm.exam.common.dto.Dtos.ExamCreateRequest;
 import vn.ltm.exam.common.protocol.ErrorCode;
+import vn.ltm.exam.common.util.Levels;
 import vn.ltm.exam.server.dao.ExamDao;
 import vn.ltm.exam.server.dao.SeriesDao;
 import vn.ltm.exam.server.handler.ApiException;
@@ -37,21 +38,44 @@ public class ExamService {
         if (req.durationMinutes() == null || req.durationMinutes() < 1 || req.durationMinutes() > 600) {
             fail("Thời lượng phải từ 1 đến 600 phút");
         }
-        if (req.questionCount() == null || req.questionCount() < 1) fail("Số câu phải lớn hơn 0");
+        int[] perLevel = perLevel(req);   // null = không phân mức
+        Integer count = perLevel == null ? req.questionCount() : Integer.valueOf(perLevel[0] + perLevel[1] + perLevel[2]);
+        if (count == null || count < 1) fail("Số câu phải lớn hơn 0");
         if (examDao.findByRoomCode(room).isPresent()) fail("Mã phòng " + room + " đã được dùng");
-        int available = examDao.countAvailableQuestions(topic);
-        if (available < req.questionCount()) {
-            fail("Ngân hàng chỉ có " + available + " câu" + (topic != null ? " thuộc chủ đề " + topic : ""));
+        String of = topic != null ? " thuộc chủ đề " + topic : "";
+        if (perLevel == null) {
+            int available = examDao.countAvailableQuestions(topic, null);
+            if (available < count) fail("Ngân hàng chỉ có " + available + " câu" + of);
+        } else {
+            for (int level = Levels.EASY; level <= Levels.HARD; level++) {
+                int need = perLevel[level - 1];
+                int available = examDao.countAvailableQuestions(topic, level);
+                if (available < need) {
+                    fail("Mức " + Levels.label(level) + " cần " + need + " câu nhưng ngân hàng chỉ có " + available + " câu" + of);
+                }
+            }
         }
 
-        long id = examDao.create(name, room, req.durationMinutes(), req.questionCount(),
+        long id = examDao.create(name, room, req.durationMinutes(), count,
                 !Boolean.FALSE.equals(req.shuffleQuestions()),   // mặc định: bật
                 !Boolean.FALSE.equals(req.shuffleOptions()),
                 !Boolean.FALSE.equals(req.allowLateJoin()),
-                topic, req.seriesId(), adminId, System.currentTimeMillis());
+                topic, perLevel, req.seriesId(), adminId, System.currentTimeMillis());
         logger.log(id, Actor.ADMIN, adminName, "ROOM_CREATE", "room=" + room + ", series=" + req.seriesId()
-                + ", " + req.questionCount() + " câu", null);
+                + ", " + count + " câu"
+                + (perLevel == null ? "" : " (dễ/tb/khó " + perLevel[0] + "/" + perLevel[1] + "/" + perLevel[2] + ")"), null);
         return id;
+    }
+
+    private static int[] perLevel(ExamCreateRequest req) {
+        Integer[] in = {req.easyCount(), req.mediumCount(), req.hardCount()};
+        if (in[0] == null && in[1] == null && in[2] == null) return null;
+        int[] out = new int[3];
+        for (int i = 0; i < 3; i++) {
+            out[i] = in[i] == null ? 0 : in[i];
+            if (out[i] < 0 || out[i] > 500) fail("Số câu mỗi mức phải từ 0 đến 500");
+        }
+        return out;
     }
 
     private static void fail(String message) {

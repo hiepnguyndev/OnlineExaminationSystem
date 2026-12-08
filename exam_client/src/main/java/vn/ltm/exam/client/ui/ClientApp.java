@@ -79,6 +79,7 @@ public class ClientApp extends Application implements ClientListener {
         stage.focusedProperty().addListener((obs, was, now) -> {
             if (examView != null && examView.isActive() && service != null) service.focusChanged(now);
         });
+        stage.getIcons().add(new javafx.scene.image.Image(getClass().getResource("/ui/logo.png").toExternalForm()));
         showLogin();
         stage.show();
     }
@@ -93,7 +94,7 @@ public class ClientApp extends Application implements ClientListener {
     private void showLogin() {
         examView = null;
         loginView = new LoginView(config, this::doLogin);
-        setScene(loginView.root(), 520, 520);
+        setScene(loginView.root(), 520, 630);
     }
 
     private void showWaiting() {

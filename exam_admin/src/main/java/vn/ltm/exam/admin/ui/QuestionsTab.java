@@ -20,6 +20,7 @@ import vn.ltm.exam.admin.service.AdminService;
 import vn.ltm.exam.common.dto.Dtos.OptionAdminDto;
 import vn.ltm.exam.common.dto.Dtos.QuestionAdminDto;
 import vn.ltm.exam.common.dto.Dtos.QuestionListResult;
+import vn.ltm.exam.common.util.Levels;
 
 import java.io.File;
 import java.io.IOException;
@@ -69,10 +70,11 @@ class QuestionsTab {
         table.getColumns().add(Ui.col("ID", q -> String.valueOf(q.questionId()), 60));
         table.getColumns().add(Ui.col("Nội dung", QuestionAdminDto::content, 430));
         table.getColumns().add(Ui.col("Chủ đề", q -> q.topic() == null ? "" : q.topic(), 110));
+        table.getColumns().add(Ui.col("Mức độ", q -> Levels.label(q.level()), 90));
         table.getColumns().add(Ui.col("Số PA", q -> String.valueOf(q.options().size()), 60));
         table.getColumns().add(Ui.col("Đáp án đúng", QuestionsTab::correctText, 230));
         table.getColumns().get(0).setMaxWidth(70);   // ID
-        table.getColumns().get(3).setMaxWidth(70);   // Số PA
+        table.getColumns().get(4).setMaxWidth(70);   // Số PA
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         table.setPlaceholder(new Label("Chưa có câu hỏi"));
         table.setRowFactory(tv -> {
@@ -94,6 +96,7 @@ class QuestionsTab {
 
     void refresh() {
         Ui.call(() -> service.listQuestions(search.getText().isBlank() ? null : search.getText().trim(), null));
+        Ui.call(service::listTopics);
     }
 
     private void editSelected() {

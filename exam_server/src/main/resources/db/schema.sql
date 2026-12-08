@@ -75,6 +75,11 @@ BEGIN
 END
 GO
 
+-- Nâng cấp CSDL cũ: mức độ khó 1 = Dễ, 2 = Trung bình, 3 = Khó (câu cũ mặc định Trung bình)
+IF COL_LENGTH(N'dbo.questions', N'difficulty') IS NULL
+    ALTER TABLE dbo.questions ADD difficulty TINYINT NOT NULL CONSTRAINT df_questions_difficulty DEFAULT 2;
+GO
+
 -- Mỗi phương án có ID riêng; client chỉ thấy option id + nội dung, KHÔNG thấy is_correct
 -- -> xáo thứ tự thoải mái mà server vẫn chấm đúng.
 IF OBJECT_ID(N'dbo.question_options', N'U') IS NULL

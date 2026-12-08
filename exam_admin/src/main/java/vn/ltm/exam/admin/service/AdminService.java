@@ -29,6 +29,7 @@ import vn.ltm.exam.common.dto.Dtos.QuestionListRequest;
 import vn.ltm.exam.common.dto.Dtos.QuestionListResult;
 import vn.ltm.exam.common.dto.Dtos.QuestionSaveRequest;
 import vn.ltm.exam.common.dto.Dtos.QuestionSaved;
+import vn.ltm.exam.common.dto.Dtos.TopicListResult;
 import vn.ltm.exam.common.dto.Dtos.Results;
 import vn.ltm.exam.common.model.Enums.Role;
 import vn.ltm.exam.common.net.ConnectionConfig;
@@ -155,11 +156,16 @@ public class AdminService implements Closeable {
 
     public void createExam(String name, String roomCode, int minutes, int questionCount,
                            boolean shuffle, boolean allowLateJoin) throws IOException {
-        createExam(new ExamCreateRequest(name, roomCode, minutes, questionCount, shuffle, shuffle, allowLateJoin, null, null));
+        createExam(new ExamCreateRequest(name, roomCode, minutes, questionCount, shuffle, shuffle, allowLateJoin, null, null,
+                null, null, null));
     }
 
     public void listQuestions(String keyword, String topic) throws IOException {
         send(MessageType.QUESTION_LIST, new QuestionListRequest(keyword, topic, 1, 500));
+    }
+
+    public void listTopics() throws IOException {
+        send(MessageType.TOPIC_LIST, null);
     }
 
     /** questionId == null -> tạo mới, ngược lại -> sửa. */
@@ -203,6 +209,10 @@ public class AdminService implements Closeable {
             case QUESTION_LIST_RESULT -> {
                 QuestionListResult v = msg.dataAs(QuestionListResult.class);
                 listeners.forEach(l -> l.onQuestions(v));
+            }
+            case TOPIC_LIST_RESULT -> {
+                TopicListResult v = msg.dataAs(TopicListResult.class);
+                listeners.forEach(l -> l.onTopics(v));
             }
             case QUESTION_SAVED -> {
                 QuestionSaved v = msg.dataAs(QuestionSaved.class);

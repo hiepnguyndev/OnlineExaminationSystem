@@ -1,0 +1,18 @@
+# Cloudflare Tunnel: đưa trang web THÍ SINH và GIÁM THỊ ra Internet.
+# Chỉ những đường dẫn liệt kê dưới đây đi qua được; /admin, /ws/admin và mọi đường dẫn khác trả 404.
+# Quản trị chỉ dùng trên máy server hoặc qua LAN/Radmin.
+# credentials.json (khóa của tunnel) nằm cùng thư mục, KHÔNG đưa vào git.
+credentials-file: /etc/cloudflared/credentials.json
+
+ingress:
+  - hostname: student.ngdhiep-fithau.id.vn
+    path: ^/(logo\.png|ws/student)?$
+    service: https://exam_server:8080
+    originRequest:
+      originServerName: student.ngdhiep-fithau.id.vn   # khớp tên trong chứng chỉ ở ./certs
+  - hostname: proctor.ngdhiep-fithau.id.vn
+    path: ^/(logo\.png|proctor|ws/proctor)?$
+    service: https://exam_server:8080
+    originRequest:
+      originServerName: proctor.ngdhiep-fithau.id.vn
+  - service: http_status:404

@@ -162,7 +162,7 @@ public class DataSeeder {
 
     private void insertQuestions(Connection c, long adminId, long examId, long now) throws SQLException {
         try (PreparedStatement q = c.prepareStatement(
-                     "INSERT INTO questions(content, topic, created_by, created_at, updated_at) VALUES (?, 'Mạng', ?, ?, ?)",
+                     "INSERT INTO questions(content, topic, created_by, created_at, updated_at) VALUES (?, N'Mạng', ?, ?, ?)",
                      Statement.RETURN_GENERATED_KEYS);
              PreparedStatement o = c.prepareStatement(
                      "INSERT INTO question_options(question_id, position, content, is_correct) VALUES (?,?,?,?)");

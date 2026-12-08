@@ -43,7 +43,7 @@ import java.util.regex.Pattern;
 public class AccountService {
     public static final String DEFAULT_STUDENT_PASSWORD = "HAU@123";
     public static final int MIN_PASSWORD = 6;
-    public static final int MAX_STUDENT_IMPORT = 5000;
+    public static final int MAX_STUDENT_IMPORT = 20_000;
     private static final Pattern USERNAME = Pattern.compile("[A-Za-z0-9._-]{3,50}");
     private static final Pattern STUDENT_CODE = Pattern.compile("[A-Z0-9._-]{2,20}");
 

@@ -6,6 +6,7 @@ import vn.ltm.exam.common.dto.Dtos.QuestionAdminDto;
 import vn.ltm.exam.common.dto.Dtos.QuestionSaveRequest;
 import vn.ltm.exam.common.protocol.ErrorCode;
 import vn.ltm.exam.common.util.Csv;
+import vn.ltm.exam.common.util.Levels;
 import vn.ltm.exam.server.dao.QuestionDao;
 import vn.ltm.exam.server.dao.QuestionDao.NewQuestion;
 import vn.ltm.exam.server.handler.ApiException;
@@ -19,15 +20,16 @@ import java.util.List;
  * Nghiệp vụ ngân hàng câu hỏi: kiểm tra dữ liệu, chặn sửa câu đang dùng trong kỳ thi, nhập CSV.
  *
  * Định dạng CSV (UTF-8, có hoặc không có dòng tiêu đề):
- *   content,topic,A,B,C,D,correct
- *   "Cổng mặc định của HTTP?",HTTP,21,25,80,443,C
+ *   content,topic,A,B,C,D,correct,level
+ *   "Cổng mặc định của HTTP?",HTTP,21,25,80,443,C,Dễ
+ * Cột level không bắt buộc (trống = Trung bình).
  * C, D có thể để trống (câu 2-3 phương án) nhưng phải liền nhau; correct là A-D.
  */
 public class QuestionService {
     public static final int MIN_OPTIONS = 2;
     public static final int MAX_OPTIONS = 6;
     public static final int MAX_CONTENT = 2000;
-    public static final int MAX_IMPORT_ROWS = 5000;
+    public static final int MAX_IMPORT_ROWS = 50_000;
     private static final int CSV_OPTION_COLUMNS = 4;
 
     private final QuestionDao dao;
@@ -39,7 +41,8 @@ public class QuestionService {
     }
 
     public long create(QuestionSaveRequest req, long adminId, String admin) {
-        NewQuestion q = validate(req.content(), req.topic(), req.options(), req.correctIndex());
+        NewQuestion q = validate(req.content(), req.topic(), req.options(), req.correctIndex(),
+                req.level());
         long id = dao.create(q, adminId);
         logger.log(null, Actor.ADMIN, admin, "QUESTION_CREATE", "id=" + id, null);
         return id;
@@ -50,7 +53,8 @@ public class QuestionService {
         long id = req.questionId();
         QuestionAdminDto old = dao.findById(id)
                 .orElseThrow(() -> new ApiException(ErrorCode.VALIDATION_FAILED, "Không có câu hỏi id=" + id));
-        NewQuestion q = validate(req.content(), req.topic(), req.options(), req.correctIndex());
+        NewQuestion q = validate(req.content(), req.topic(), req.options(), req.correctIndex(),
+                req.level() == null ? old.level() : req.level());
         if (dao.usedInExam(id, "OPEN", "RUNNING")) {
             throw new ApiException(ErrorCode.INVALID_STATE, "Câu hỏi đang thuộc kỳ thi đang mở/đang thi, không sửa được");
         }
@@ -117,10 +121,13 @@ public class QuestionService {
             throw new ApiException(ErrorCode.VALIDATION_FAILED,
                     "Cột correct phải là chữ từ A đến " + (char) ('A' + Math.max(options.size(), 1) - 1));
         }
-        return validate(row.get(0), row.get(1), options, correct.charAt(0) - 'A');
+        Integer level = Levels.parse(row.cells().size() > 3 + CSV_OPTION_COLUMNS ? row.get(3 + CSV_OPTION_COLUMNS) : null);
+        if (level == null) throw new ApiException(ErrorCode.VALIDATION_FAILED, "Cột level phải là Dễ, Trung bình, Khó (hoặc 1, 2, 3)");
+        return validate(row.get(0), row.get(1), options, correct.charAt(0) - 'A', level);
     }
 
-    private static NewQuestion validate(String content, String topic, List<String> options, Integer correctIndex) {
+    private static NewQuestion validate(String content, String topic, List<String> options, Integer correctIndex,
+                                        Integer level) {
         String c = content == null ? "" : content.trim();
         if (c.isEmpty()) fail("Nội dung câu hỏi không được trống");
         if (c.length() > MAX_CONTENT) fail("Nội dung câu hỏi tối đa " + MAX_CONTENT + " ký tự");
@@ -138,7 +145,9 @@ public class QuestionService {
         }
         if (opts.stream().distinct().count() != opts.size()) fail("Các phương án bị trùng nhau");
         if (correctIndex == null || correctIndex < 0 || correctIndex >= opts.size()) fail("Đáp án đúng không hợp lệ");
-        return new NewQuestion(c, t, opts, correctIndex);
+        int lv = level == null ? Levels.MEDIUM : level;
+        if (lv < Levels.EASY || lv > Levels.HARD) fail("Mức độ không hợp lệ");
+        return new NewQuestion(c, t, opts, correctIndex, lv);
     }
 
     private static void fail(String msg) {

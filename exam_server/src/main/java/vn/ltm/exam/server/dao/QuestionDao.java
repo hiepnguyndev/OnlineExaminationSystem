@@ -2,6 +2,7 @@ package vn.ltm.exam.server.dao;
 
 import vn.ltm.exam.common.dto.Dtos.OptionAdminDto;
 import vn.ltm.exam.common.dto.Dtos.QuestionAdminDto;
+import vn.ltm.exam.common.dto.Dtos.TopicStat;
 import vn.ltm.exam.server.db.DataAccessException;
 import vn.ltm.exam.server.db.Database;
 
@@ -21,7 +22,7 @@ import java.util.Optional;
 public class QuestionDao {
 
     /** Câu hỏi đã kiểm tra hợp lệ, sẵn sàng ghi CSDL. */
-    public record NewQuestion(String content, String topic, List<String> options, int correctIndex) { }
+    public record NewQuestion(String content, String topic, List<String> options, int correctIndex, int level) { }
 
     public record Page(int total, List<QuestionAdminDto> items) { }
 
@@ -44,21 +45,37 @@ public class QuestionDao {
                     total = rs.getInt(1);
                 }
             }
-            Map<Long, String[]> rows = new LinkedHashMap<>(); // id -> {content, topic}
+            Map<Long, String[]> rows = new LinkedHashMap<>(); // id -> {content, topic, difficulty}
             try (PreparedStatement ps = c.prepareStatement(
-                    "SELECT id, content, topic FROM questions" + where
+                    "SELECT id, content, topic, difficulty FROM questions" + where
                             + " ORDER BY id DESC OFFSET ? ROWS FETCH NEXT ? ROWS ONLY")) {
                 bindFilter(ps, keyword, like, topic);
                 ps.setInt(5, offset);
                 ps.setInt(6, limit);
                 try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) rows.put(rs.getLong(1), new String[]{rs.getString(2), rs.getString(3)});
+                    while (rs.next()) rows.put(rs.getLong(1), new String[]{rs.getString(2), rs.getString(3), rs.getString(4)});
                 }
             }
             Map<Long, List<OptionAdminDto>> options = loadOptions(c, new ArrayList<>(rows.keySet()));
             List<QuestionAdminDto> items = new ArrayList<>();
-            rows.forEach((id, v) -> items.add(new QuestionAdminDto(id, v[0], v[1], options.getOrDefault(id, List.of()))));
+            rows.forEach((id, v) -> items.add(new QuestionAdminDto(id, v[0], v[1], options.getOrDefault(id, List.of()),
+                    Integer.parseInt(v[2]))));
             return new Page(total, items);
+        } catch (SQLException e) {
+            throw new DataAccessException(e);
+        }
+    }
+
+    /** Các chủ đề đang có và số câu chưa xóa theo từng mức độ. */
+    public List<TopicStat> topicStats() {
+        String sql = "SELECT topic, SUM(CASE WHEN difficulty = 1 THEN 1 ELSE 0 END), "
+                + "SUM(CASE WHEN difficulty = 2 THEN 1 ELSE 0 END), SUM(CASE WHEN difficulty = 3 THEN 1 ELSE 0 END) "
+                + "FROM questions WHERE is_deleted = 0 GROUP BY topic ORDER BY topic";
+        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            List<TopicStat> list = new ArrayList<>();
+            while (rs.next()) list.add(new TopicStat(rs.getString(1), rs.getInt(2), rs.getInt(3), rs.getInt(4)));
+            return list;
         } catch (SQLException e) {
             throw new DataAccessException(e);
         }
@@ -66,12 +83,12 @@ public class QuestionDao {
 
     public Optional<QuestionAdminDto> findById(long id) {
         try (Connection c = db.getConnection();
-             PreparedStatement ps = c.prepareStatement("SELECT content, topic FROM questions WHERE id = ? AND is_deleted = 0")) {
+             PreparedStatement ps = c.prepareStatement("SELECT content, topic, difficulty FROM questions WHERE id = ? AND is_deleted = 0")) {
             ps.setLong(1, id);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) return Optional.empty();
                 List<OptionAdminDto> opts = loadOptions(c, List.of(id)).getOrDefault(id, List.of());
-                return Optional.of(new QuestionAdminDto(id, rs.getString(1), rs.getString(2), opts));
+                return Optional.of(new QuestionAdminDto(id, rs.getString(1), rs.getString(2), opts, rs.getInt(3)));
             }
         } catch (SQLException e) {
             throw new DataAccessException(e);
@@ -100,11 +117,12 @@ public class QuestionDao {
         db.inTransaction(c -> {
             long now = System.currentTimeMillis();
             try (PreparedStatement ps = c.prepareStatement(
-                    "UPDATE questions SET content = ?, topic = ?, updated_at = ? WHERE id = ?")) {
+                    "UPDATE questions SET content = ?, topic = ?, updated_at = ?, difficulty = ? WHERE id = ?")) {
                 ps.setString(1, q.content());
                 ps.setString(2, q.topic());
                 ps.setLong(3, now);
-                ps.setLong(4, id);
+                ps.setInt(4, q.level());
+                ps.setLong(5, id);
                 ps.executeUpdate();
             }
             int oldCount = optionCount(c, id);
@@ -177,13 +195,14 @@ public class QuestionDao {
     private long insert(Connection c, NewQuestion q, long adminId, long now) throws SQLException {
         long id;
         try (PreparedStatement ps = c.prepareStatement(
-                "INSERT INTO questions(content, topic, created_by, created_at, updated_at) VALUES (?,?,?,?,?)",
+                "INSERT INTO questions(content, topic, created_by, created_at, updated_at, difficulty) VALUES (?,?,?,?,?,?)",
                 Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, q.content());
             ps.setString(2, q.topic());
             ps.setLong(3, adminId);
             ps.setLong(4, now);
             ps.setLong(5, now);
+            ps.setInt(6, q.level());
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 keys.next();

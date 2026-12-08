@@ -75,6 +75,8 @@ public class ExamRoom {
     private static final Type QUESTION_ORDER_TYPE = new TypeToken<List<Long>>() { }.getType();
     private static final long SYNC_PERIOD_SEC = 10;
     public static final int MAX_EXTEND_MINUTES = 180;
+    /** Thí sinh chưa từng vào phòng chỉ được vào muộn trong ngần này phút kể từ lúc bắt đầu. */
+    public static final int MAX_LATE_JOIN_MINUTES = 15;
 
     private final ReentrantLock lock = new ReentrantLock();
 
@@ -257,6 +259,10 @@ public class ExamRoom {
 
     // ================================================================== thí sinh
 
+    static boolean canJoinLate(boolean allowLateJoin, long startedAt, long now) {
+        return allowLateJoin && now - startedAt <= MAX_LATE_JOIN_MINUTES * 60_000L;
+    }
+
     /**
      * Thí sinh vào phòng (lần đầu, vào muộn, hoặc vào lại sau rớt mạng).
      * JOIN_OK và EXAM_STARTED được gửi TRONG lock để client luôn nhận JOIN_OK trước.
@@ -279,9 +285,11 @@ public class ExamRoom {
             if (st == null) {
                 AttemptRow row = attemptDao.find(examId, s.userId()).orElse(null);
                 if (row == null) {
-                    if (status == ExamStatus.RUNNING && !allowLateJoin) {
+                    if (status == ExamStatus.RUNNING && !canJoinLate(allowLateJoin, startedAt, now)) {
                         logger.log(examId, Actor.STUDENT, s.username(), "LATE_JOIN_DENIED", null, client.remoteIp());
-                        throw new ApiException(ErrorCode.LATE_JOIN_DENIED, "Kỳ thi đã bắt đầu, không cho phép vào muộn");
+                        throw new ApiException(ErrorCode.LATE_JOIN_DENIED, allowLateJoin
+                                ? "Đã quá " + MAX_LATE_JOIN_MINUTES + " phút kể từ khi bắt đầu, không được vào phòng thi"
+                                : "Kỳ thi đã bắt đầu, không cho phép vào muộn");
                     }
                     row = attemptDao.create(examId, s.userId(), now);
                 }

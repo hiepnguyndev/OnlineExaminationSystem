@@ -114,6 +114,13 @@ Trang quản trị có đủ chức năng như ứng dụng JavaFX: kỳ thi/ph�
    (`cloudflare.ini` chứa một dòng `dns_cloudflare_api_token = <token>`; đã nằm ngoài thư mục được gắn vào container.)
 3. Chép `certs\le\live\student.ngdhiep-fithau.id.vnullchain.pem` và `privkey.pem` ra thẳng `certs\`, rồi `docker compose up -d --build`. Chứng chỉ hết hạn sau 90 ngày: lặp lại bước 2–3 (có thể đặt lịch).
 
+### 4.2. Thí sinh và giám thị truy cập từ Internet (Cloudflare Tunnel)
+`student.` và `proctor.ngdhiep-fithau.id.vn` trỏ vào tunnel `online-exam`, nên máy nào có Internet chỉ cần mở trình duyệt vào `https://<tên miền>`.
+- Cấu hình: [cloudflared/config.yml](cloudflared/config.yml) (chỉ cho đường dẫn của thí sinh và giám thị; trang quản trị không ra Internet).
+- Bật: `.env` có `COMPOSE_PROFILES=tunnel` và `TUNNEL_ID=...`, `cloudflared/credentials.json` có trên máy server; chạy `start.bat` như bình thường.
+- Ứng dụng JavaFX của thí sinh/giám thị **không** đi qua tunnel được (tunnel chỉ chuyển trang web), nên các mục 3.1 và 4 về hai tên miền này không còn áp dụng khi đang dùng tunnel.
+- Trang đăng nhập mở công khai: không dùng mật khẩu mặc định cho giám thị và thí sinh.
+
 - Chạy không Docker: `--web-port N` / `port.web=N` trong `server.properties` (0 = tắt).
 
 ### Chạy server không dùng Docker
@@ -156,12 +163,16 @@ INSERT INTO room_students(exam_id, student_id) SELECT 1, id FROM students WHERE 
 ```
 
 ### Định dạng file câu hỏi
+Cả trang web và ứng dụng quản trị đều nhập được CSV, Word (.docx), PDF và TXT. Trên web: tối đa 100 MB mỗi file, 50.000 câu (20.000 thí sinh) mỗi lần.
+
+`topic` là tên môn / chủ đề. Mức độ (`Dễ`, `Trung bình`, `Khó`) không bắt buộc, bỏ trống = Trung bình. Khi tạo phòng thi, chọn môn trong danh sách và nhập số câu từng mức (hoặc *Chia đều*); bỏ trống = rút ngẫu nhiên không phân mức.
+
 **CSV (UTF-8)**
 ```
-content,topic,A,B,C,D,correct
-"Cổng mặc định của HTTP là?",HTTP,21,25,80,443,C
+content,topic,A,B,C,D,correct,level
+"Cổng mặc định của HTTP là?",HTTP,21,25,80,443,C,Dễ
 ```
-**Word / PDF / TXT** – mỗi câu theo mẫu (xem `questions_sample.txt`); đáp án bằng dòng `Đáp án: B`, hoặc dấu `*` đầu phương án, hoặc `(*)` cuối phương án; tối đa 4 phương án; dòng `Chủ đề: ...` đặt chủ đề:
+**Word / PDF / TXT** – mỗi câu theo mẫu (xem `questions_sample.txt`); đáp án bằng dòng `Đáp án: B`, hoặc dấu `*` đầu phương án, hoặc `(*)` cuối phương án; tối đa 4 phương án; dòng `Chủ đề: ...` đặt chủ đề, dòng `Mức độ: ...` đặt mức độ (đặt trước Câu 1 = cả file; đặt trong một câu = riêng câu đó):
 ```
 Chủ đề: Mạng máy tính
 Câu 1: TCP hoạt động ở tầng nào?
@@ -170,6 +181,7 @@ B. Tầng giao vận
 C. Tầng ứng dụng
 D. Tầng liên kết
 Đáp án: B
+Mức độ: Dễ
 ```
 PDF phải là PDF có lớp chữ (không phải ảnh quét). Dòng/câu không nhận dạng được được bỏ qua và báo lại.
 
@@ -198,7 +210,7 @@ Cột `password` có thể bỏ trống = `HAU@123` cho thí sinh mới (thí si
 | Mật khẩu băm | SHA-256 + salt 16 byte, lặp 10.000 vòng, so sánh thời gian hằng |
 | Server khởi động lại | `RecoveryService` dựng lại phòng từ CSDL; kỳ thi đã quá giờ được tự nộp ngay |
 | Nhiều người nộp cùng lúc khi hết giờ | Chấm cả phòng, ghi trong 1 transaction; mỗi bài chỉ chấm đúng 1 lần |
-| Vào muộn | Cấu hình theo kỳ thi: cho vào (nhận thời gian còn lại) hoặc `LATE_JOIN_DENIED` |
+| Vào muộn | Cấu hình theo kỳ thi: cho vào trong tối đa 15 phút từ khi bắt đầu (nhận thời gian còn lại); quá hạn hoặc không cho phép thì `LATE_JOIN_DENIED` |
 | Ghi log | `event_logs`: đăng nhập, mất kết nối, vào lại, nộp bài, mất tiêu điểm cửa sổ, TLS bị từ chối... |
 | Mã hóa | TLS 1.2/1.3 (tùy chọn): chứng chỉ thật Let's Encrypt hoặc chứng chỉ tự ký ghim trong truststore |
 | Phân quyền theo cổng | Mỗi cổng chỉ nhận đúng một vai trò (2203 quản trị, 1702 giám thị, 2009 thí sinh); đăng nhập sai cổng bị từ chối, sai quá 5 lần bị ngắt |

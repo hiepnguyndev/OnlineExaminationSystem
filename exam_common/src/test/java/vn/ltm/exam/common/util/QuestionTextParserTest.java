@@ -38,7 +38,7 @@ class QuestionTextParserTest {
     void csvHasHeaderAndCorrectLetter() {
         String csv = QuestionTextParser.parse(SAMPLE, null).toCsv();
         assertTrue(csv.startsWith("content,topic,A,B,C,D,correct"));
-        assertTrue(csv.contains(",B\r\n"));
+        assertTrue(csv.contains(",B,2\r\n"));   // đáp án B, mức mặc định Trung bình
     }
 
     @Test

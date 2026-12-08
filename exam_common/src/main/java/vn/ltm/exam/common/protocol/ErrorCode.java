@@ -9,7 +9,7 @@ public enum ErrorCode {
     ALREADY_LOGGED_IN,    // tài khoản đang có phiên khác còn sống
     ROOM_NOT_FOUND,       // mã phòng không tồn tại hoặc chưa mở
     NOT_ASSIGNED,         // thí sinh/giám thị không được phân vào phòng này
-    LATE_JOIN_DENIED,     // kỳ thi đã bắt đầu và không cho vào muộn
+    LATE_JOIN_DENIED,     // không cho vào muộn, hoặc đã quá 15 phút từ khi bắt đầu
     EXAM_NOT_RUNNING,     // gửi đáp án khi chưa bắt đầu / đã kết thúc
     ALREADY_SUBMITTED,    // đã nộp bài
     INVALID_ANSWER,       // questionId/optionId không thuộc đề của thí sinh

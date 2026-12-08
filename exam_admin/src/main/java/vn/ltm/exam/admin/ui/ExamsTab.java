@@ -15,6 +15,7 @@ import javafx.scene.layout.Region;
 import vn.ltm.exam.admin.service.AdminService;
 import vn.ltm.exam.common.dto.Dtos.ExamDto;
 import vn.ltm.exam.common.dto.Dtos.SeriesDto;
+import vn.ltm.exam.common.dto.Dtos.TopicStat;
 import vn.ltm.exam.common.model.Enums.ExamStatus;
 
 import java.util.List;
@@ -35,7 +36,7 @@ class ExamsTab {
     private final Button results = new Button("Bảng điểm");
 
     /** @param admin true: được tạo kỳ thi/phòng thi (cổng quản trị); false: giám thị chỉ thấy phòng được phân công */
-    ExamsTab(AdminService service, boolean admin, Supplier<List<SeriesDto>> series,
+    ExamsTab(AdminService service, boolean admin, Supplier<List<SeriesDto>> series, Supplier<List<TopicStat>> topics,
              LongConsumer onMonitor, LongConsumer onResults) {
         this.service = service;
         tab.setClosable(false);
@@ -50,7 +51,7 @@ class ExamsTab {
                 return;
             }
             ExamDto sel = table.getSelectionModel().getSelectedItem();
-            Dialogs.exam(series.get(), sel == null ? null : sel.seriesId())
+            Dialogs.exam(series.get(), sel == null ? null : sel.seriesId(), topics.get())
                     .ifPresent(req -> Ui.call(() -> service.createExam(req)));
         });
         Button reload = new Button("Làm mới");

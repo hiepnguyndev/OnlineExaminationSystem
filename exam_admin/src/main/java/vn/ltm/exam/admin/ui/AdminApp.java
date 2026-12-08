@@ -4,6 +4,8 @@ import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
@@ -39,6 +41,8 @@ import vn.ltm.exam.common.dto.Dtos.RoomAssignResult;
 import vn.ltm.exam.common.dto.Dtos.SeriesDto;
 import vn.ltm.exam.common.dto.Dtos.SeriesListResult;
 import vn.ltm.exam.common.dto.Dtos.SeriesSaved;
+import vn.ltm.exam.common.dto.Dtos.TopicListResult;
+import vn.ltm.exam.common.dto.Dtos.TopicStat;
 import vn.ltm.exam.common.dto.Dtos.StudentListResult;
 import vn.ltm.exam.common.dto.Dtos.ViolationEvent;
 import vn.ltm.exam.common.model.Enums.Role;
@@ -63,6 +67,7 @@ public class AdminApp extends Application implements AdminListener {
     private AccountsTab accounts;
     private AssignTab assign;
     private List<SeriesDto> seriesList = List.of();
+    private List<TopicStat> topicList = List.of();
     private TabPane tabs;
     private QuestionsTab questions;
     private ExamsTab exams;
@@ -84,6 +89,7 @@ public class AdminApp extends Application implements AdminListener {
         proctorConfig = ConnectionConfig.load(args, Role.PROCTOR);
         config = adminConfig;
         stage.setTitle("Thi trắc nghiệm – Quản trị / Giám thị");
+        stage.getIcons().add(logoImage());
         showLogin();
         stage.show();
     }
@@ -94,6 +100,10 @@ public class AdminApp extends Application implements AdminListener {
     }
 
     // ------------------------------------------------------------ đăng nhập
+
+    private Image logoImage() {
+        return new Image(getClass().getResource("/ui/logo.png").toExternalForm());
+    }
 
     private void showLogin() {
         Label title = new Label("QUẢN TRỊ / GIÁM THỊ");
@@ -146,10 +156,13 @@ public class AdminApp extends Application implements AdminListener {
             config = loginRole == Role.ADMIN ? adminConfig : proctorConfig;
             doLogin(host.getText().trim(), portNo, user.getText().trim(), pass.getText());
         });
-        VBox box = new VBox(14, title, g, sec, loginBtn, loginStatus);
+        ImageView logo = new ImageView(logoImage());
+        logo.setFitWidth(96);
+        logo.setFitHeight(96);
+        VBox box = new VBox(14, logo, title, g, sec, loginBtn, loginStatus);
         box.setAlignment(Pos.TOP_CENTER);
         box.setPadding(new Insets(30));
-        setScene(box, 500, 460);
+        setScene(box, 500, 580);
     }
 
     private void doLogin(String host, int port, String user, String pass) {
@@ -180,7 +193,7 @@ public class AdminApp extends Application implements AdminListener {
 
     private void showMain() {
         boolean admin = me.role() == Role.ADMIN;
-        exams = new ExamsTab(service, admin, () -> seriesList, this::openMonitor, this::openResults);
+        exams = new ExamsTab(service, admin, () -> seriesList, () -> topicList, this::openMonitor, this::openResults);
         monitor = new MonitorTab(service);
         results = new ResultsTab(service, stage, this::info);
         tabs = new TabPane();
@@ -259,6 +272,10 @@ public class AdminApp extends Application implements AdminListener {
 
     @Override public void onQuestions(QuestionListResult r) {
         Platform.runLater(() -> { if (questions != null) questions.setItems(r); });
+    }
+
+    @Override public void onTopics(TopicListResult r) {
+        Platform.runLater(() -> topicList = r.items());
     }
 
     @Override public void onQuestionSaved(QuestionSaved s) {

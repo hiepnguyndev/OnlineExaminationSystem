@@ -69,7 +69,7 @@ Server đóng phiên. Lượt thi (nếu có) **không** bị nộp; thí sinh c
 ```
 - `status = OPEN` → thí sinh chờ; server sẽ đẩy `EXAM_STARTED` khi giám thị bấm Bắt đầu.
 - `status = RUNNING` (vào muộn hoặc vào lại) → server gửi `JOIN_OK` rồi **ngay sau đó** `EXAM_STARTED`.
-- Lỗi: `ROOM_NOT_FOUND`, `LATE_JOIN_DENIED` (đã bắt đầu, kỳ thi cấu hình không cho vào muộn, và thí sinh chưa từng vào), `ALREADY_SUBMITTED`.
+- Lỗi: `ROOM_NOT_FOUND`, `LATE_JOIN_DENIED` (thí sinh chưa từng vào, và phòng không cho vào muộn hoặc đã bắt đầu quá 15 phút), `ALREADY_SUBMITTED`.
 
 > JOIN_OK **không chứa câu hỏi** → đáp ứng yêu cầu "không gửi đề trước giờ thi".
 
@@ -171,7 +171,7 @@ Admin đọc file, gửi **nội dung** lên; server phân tích và lưu trong 
 {"type":"QUESTION_IMPORT_CSV","reqId":"a-7","data":{"csv":"content,topic,A,B,C,D,correct\n\"1+1=?\",Toán,1,2,3,4,B\n"}}
 {"type":"QUESTION_IMPORT_RESULT","reqId":"a-7","data":{"imported":1,"errors":[]}}
 ```
-Định dạng CSV: `content,topic,A,B,C,D,correct` (UTF-8, có dòng tiêu đề, `correct` là A–D). Dòng lỗi được báo `{"line":5,"message":"Thiếu đáp án đúng"}` và bỏ qua.
+Định dạng CSV: `content,topic,A,B,C,D,correct,level` (UTF-8, có dòng tiêu đề, `correct` là A–D, `level` không bắt buộc: Dễ/Trung bình/Khó hoặc 1/2/3). Dòng lỗi được báo `{"line":5,"message":"Thiếu đáp án đúng"}` và bỏ qua.
 
 ## 5. Giám thị — kỳ thi
 
@@ -181,7 +181,19 @@ Admin đọc file, gửi **nội dung** lên; server phân tích và lưu trong 
   "durationMinutes":30,"questionCount":20,"shuffleQuestions":true,"shuffleOptions":true,
   "allowLateJoin":true,"topic":null}}
 ```
-Server rút ngẫu nhiên `questionCount` câu từ ngân hàng (lọc theo `topic` nếu có) vào `exam_questions`.
+Server rút ngẫu nhiên `questionCount` câu từ ngân hàng (lọc theo `topic` nếu có) vào `exam_questions`. Nếu có `easyCount` / `mediumCount` / `hardCount` thì rút đúng số câu từng mức (tổng ba số thay cho `questionCount`); thiếu câu ở mức nào thì trả `VALIDATION_FAILED`.
+
+### Tải file từ trang web: UPLOAD_TOKEN + POST /api/import
+Quản trị gửi `UPLOAD_TOKEN`, nhận `{"token":"..."}` (dùng một lần, hạn 10 phút), rồi
+`POST /api/import?kind=questions|students&preview=true|false&name=<tên file>` với header `X-Upload-Token`, thân yêu cầu là nội dung file (tối đa 100 MB).
+Trả về `{"preview":..,"kind":"Word","count":..,"errorCount":..,"errors":[...]}`; `preview=true` chỉ áp dụng cho Word/PDF/TXT và chưa ghi gì.
+
+### TOPIC_LIST → TOPIC_LIST_RESULT
+```json
+{"type":"TOPIC_LIST","reqId":"a-9"}
+{"type":"TOPIC_LIST_RESULT","reqId":"a-9","data":{"items":[{"topic":"TCP","easy":5,"medium":8,"hard":3}]}}
+```
+Câu hỏi (`QUESTION_CREATE/UPDATE`, `QUESTION_LIST_RESULT`) có thêm trường `level`: 1 = Dễ, 2 = Trung bình, 3 = Khó.
 Lỗi: `VALIDATION_FAILED` (trùng mã phòng, không đủ câu hỏi…).
 
 ### EXAM_LIST → EXAM_LIST_RESULT

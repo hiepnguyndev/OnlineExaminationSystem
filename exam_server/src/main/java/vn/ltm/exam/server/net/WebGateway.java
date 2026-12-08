@@ -12,9 +12,12 @@ import org.eclipse.jetty.server.ServerConnector;
 import org.eclipse.jetty.server.SslConnectionFactory;
 import org.eclipse.jetty.util.ssl.SslContextFactory;
 import vn.ltm.exam.common.model.Enums.Role;
+import vn.ltm.exam.common.protocol.JsonCodec;
 import vn.ltm.exam.common.util.Console;
 import vn.ltm.exam.server.ServerConfig;
 import vn.ltm.exam.server.ServerContext;
+import vn.ltm.exam.server.handler.ApiException;
+import vn.ltm.exam.server.service.ImportService;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -57,7 +60,10 @@ public class WebGateway {
     private final Map<String, WebSocketChannel> channels = new ConcurrentHashMap<>();
     private volatile Javalin app;
 
-    public WebGateway(ServerConfig config, ServerContext ctx) {
+    private final ImportService imports;
+
+    public WebGateway(ServerConfig config, ServerContext ctx, ImportService imports) {
+        this.imports = imports;
         this.config = config;
         this.ctx = ctx;
         for (Role role : Role.values()) {
@@ -120,6 +126,7 @@ public class WebGateway {
         a.get("/", ctx -> servePage(ctx, isStaffHost(ctx.host()) ? staffPage : studentPage));
         a.get("/admin", ctx -> servePage(ctx, staffPage));
         a.get("/proctor", ctx -> servePage(ctx, staffPage));
+        a.post("/api/import", this::upload);
         a.ws(STUDENT_PATH, ws -> configureSocket(ws, Role.STUDENT));
         a.ws(ADMIN_PATH, ws -> configureSocket(ws, Role.ADMIN));
         a.ws(PROCTOR_PATH, ws -> configureSocket(ws, Role.PROCTOR));
@@ -135,6 +142,32 @@ public class WebGateway {
 
     private static void servePage(Context ctx, byte[] page) {
         ctx.contentType("text/html; charset=utf-8").header("Cache-Control", "no-cache").result(page);
+    }
+
+    /** Trang quản trị tải file lên: thân yêu cầu là nội dung file, mã xác thực ở header X-Upload-Token. */
+    private void upload(Context http) throws IOException {
+        String token = http.header("X-Upload-Token");
+        // Kiểm tra mã TRƯỚC khi đọc thân yêu cầu để người lạ không đẩy được dữ liệu lớn vào bộ nhớ
+        if (!imports.isValidToken(token)) {
+            reply(http, 403, Map.of("message", "Không có quyền tải file"));
+            return;
+        }
+        int max = ImportService.MAX_UPLOAD_BYTES;
+        byte[] data = http.req().getContentLengthLong() > max ? null : http.bodyInputStream().readNBytes(max + 1);
+        if (data == null || data.length > max) {
+            reply(http, 413, Map.of("message", "File quá lớn, tối đa " + max / 1024 / 1024 + " MB"));
+            return;
+        }
+        try {
+            reply(http, 200, imports.handle(token, http.queryParam("kind"), http.queryParam("name"), data,
+                    "true".equals(http.queryParam("preview"))));
+        } catch (ApiException e) {
+            reply(http, 400, Map.of("message", e.getMessage()));
+        }
+    }
+
+    private static void reply(Context http, int status, Object body) {
+        http.status(status).contentType("application/json; charset=utf-8").result(JsonCodec.gson().toJson(body));
     }
 
     private void configureSocket(WsConfig ws, Role role) {

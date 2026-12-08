@@ -7,6 +7,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.PasswordField;
 import javafx.scene.control.TextField;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.Priority;
@@ -78,7 +80,11 @@ public class LoginView {
         });
         status.setWrapText(true);
 
-        root.getChildren().addAll(title, sub, form, security, enter, status);
+        ImageView logo = new ImageView(new Image(getClass().getResource("/ui/logo.png").toExternalForm()));
+        logo.setFitWidth(96);
+        logo.setFitHeight(96);
+
+        root.getChildren().addAll(logo, title, sub, form, security, enter, status);
     }
 
     private String validate() {

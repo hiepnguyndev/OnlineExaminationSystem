@@ -55,11 +55,15 @@ public final class Dtos {
     // ===== Giám thị: ngân hàng câu hỏi =====
     public record QuestionListRequest(String keyword, String topic, Integer page, Integer pageSize) { }
     public record OptionAdminDto(long optionId, String content, boolean correct) { }
-    public record QuestionAdminDto(long questionId, String content, String topic, List<OptionAdminDto> options) { }
+    public record QuestionAdminDto(long questionId, String content, String topic, List<OptionAdminDto> options,
+                                   int level) { }
     public record QuestionListResult(int total, List<QuestionAdminDto> items) { }
     /** Dùng cho cả CREATE (questionId = null) và UPDATE. options: nội dung theo thứ tự A, B, C... */
     public record QuestionSaveRequest(Long questionId, String content, String topic,
-                                      List<String> options, Integer correctIndex) { }
+                                      List<String> options, Integer correctIndex, Integer level) { }
+    /** Số câu còn dùng được của một chủ đề (môn) theo mức độ; topic = null là nhóm câu chưa gán chủ đề. */
+    public record TopicStat(String topic, int easy, int medium, int hard) { }
+    public record TopicListResult(List<TopicStat> items) { }
     public record QuestionIdRequest(Long questionId) { }
     /** action: CREATED | UPDATED | DELETED */
     public record QuestionSaved(long questionId, String action) { }
@@ -71,7 +75,9 @@ public final class Dtos {
     /** Tạo PHÒNG THI thuộc một kỳ thi (seriesId). Mỗi phòng tự rút bộ đề riêng và có giờ bắt đầu riêng. */
     public record ExamCreateRequest(String name, String roomCode, Integer durationMinutes, Integer questionCount,
                                     Boolean shuffleQuestions, Boolean shuffleOptions, Boolean allowLateJoin,
-                                    String topic, Long seriesId) { }
+                                    String topic, Long seriesId,
+                                    /** Số câu từng mức; cả ba null = rút ngẫu nhiên không phân mức. */
+                                    Integer easyCount, Integer mediumCount, Integer hardCount) { }
     public record ExamExtendRequest(Long examId, Integer extraMinutes) { }
     public record ExamIdRequest(Long examId) { }
     public record ExamDto(long examId, String name, String roomCode, ExamStatus status,

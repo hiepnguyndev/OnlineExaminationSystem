@@ -22,6 +22,8 @@ import java.util.regex.Pattern;
  *  - Phương án: "A.", "A)", "A:" (A–D). Có thể đánh dấu đáp án đúng bằng dấu * đầu dòng ("*B. ...").
  *  - Dòng đáp án: "Đáp án: B", "Đáp án đúng: B", "ĐA: B", "Answer: B", "Key: B".
  *  - Dòng chủ đề (tùy chọn): "Chủ đề: TCP".
+ *  - Dòng mức độ (tùy chọn): "Mức độ: Dễ | Trung bình | Khó". Giống "Chủ đề": đặt trước câu đầu tiên thì áp dụng
+ *    cho cả file, đặt trong một câu (vd. sau dòng đáp án) thì chỉ áp dụng cho câu đó.
  *  - Câu hỏi/phương án có thể xuống dòng; các dòng tiếp theo được nối vào.
  * Câu nào thiếu đáp án, ít hơn 2 hoặc nhiều hơn 4 phương án sẽ được báo lỗi và bỏ qua.
  */
@@ -36,22 +38,26 @@ public final class QuestionTextParser {
     private static final Pattern ANSWER = Pattern.compile(
             "^(?:đáp\\s*án(?:\\s*đúng)?|dap\\s*an(?:\\s*dung)?|đ\\.?\\s*a|answer|key)\\s*[:.\\-–]?\\s*\\(?([A-Da-d])\\)?\\b.*$", FLAGS);
     private static final Pattern TOPIC = Pattern.compile("^(?:chủ\\s*đề|chu\\s*de|topic)\\s*[:\\-–]\\s*(.+)$", FLAGS);
+    private static final Pattern LEVEL = Pattern.compile(
+            "^(?:mức\\s*độ|muc\\s*do|độ\\s*khó|do\\s*kho|level)\\s*[:\\-–]\\s*(.+)$", FLAGS);
 
     /** Một câu hỏi đã nhận dạng. */
-    public record Parsed(int number, int line, String content, String topic, List<String> options, int correctIndex) { }
+    public record Parsed(int number, int line, String content, String topic, List<String> options, int correctIndex,
+                         int level) { }
 
     public record Error(int line, String message) { }
 
     public record Result(List<Parsed> questions, List<Error> errors) {
-        /** CSV đúng định dạng nhập của server: content,topic,A,B,C,D,correct */
+        /** CSV đúng định dạng nhập của server: content,topic,A,B,C,D,correct,level */
         public String toCsv() {
-            StringBuilder sb = new StringBuilder("content,topic,A,B,C,D,correct\r\n");
+            StringBuilder sb = new StringBuilder("content,topic,A,B,C,D,correct,level\r\n");
             for (Parsed q : questions) {
                 List<String> cells = new ArrayList<>();
                 cells.add(q.content());
                 cells.add(q.topic() == null ? "" : q.topic());
                 for (int i = 0; i < MAX_OPTIONS; i++) cells.add(i < q.options().size() ? q.options().get(i) : "");
                 cells.add(String.valueOf((char) ('A' + q.correctIndex())));
+                cells.add(String.valueOf(q.level()));
                 sb.append(Csv.toLine(cells)).append("\r\n");
             }
             return sb.toString();
@@ -68,6 +74,7 @@ public final class QuestionTextParser {
         String[] lines = Normalizer.normalize(text.replace("\r\n", "\n").replace('\r', '\n'), Normalizer.Form.NFC)
                 .replace(' ', ' ').split("\n", -1);
         Builder cur = null;
+        int defaultLevel = Levels.MEDIUM;
         int seq = 0;
         for (int i = 0; i < lines.length; i++) {
             String line = lines[i].trim();
@@ -81,6 +88,7 @@ public final class QuestionTextParser {
                 String num = qs.group(1) != null ? qs.group(1) : qs.group(2);
                 seq++;
                 cur = new Builder(num == null ? seq : Integer.parseInt(num), lineNo, defaultTopic);
+                cur.level = defaultLevel;
                 cur.content.append(qs.group(3).trim());
                 continue;
             }
@@ -88,6 +96,12 @@ public final class QuestionTextParser {
                 // Trước câu đầu tiên: "Chủ đề: X" đặt chủ đề mặc định cho cả file; chữ khác (tiêu đề đề thi...) bị bỏ qua
                 Matcher head = TOPIC.matcher(line);
                 if (head.matches()) defaultTopic = head.group(1).trim();
+                Matcher lv = LEVEL.matcher(line);
+                if (lv.matches()) {
+                    Integer v = Levels.parse(lv.group(1));
+                    if (v == null) errors.add(new Error(lineNo, "Mức độ không hợp lệ (Dễ, Trung bình, Khó)"));
+                    else defaultLevel = v;
+                }
                 continue;
             }
 
@@ -99,6 +113,13 @@ public final class QuestionTextParser {
             Matcher topic = TOPIC.matcher(line);
             if (topic.matches()) {
                 cur.topic = topic.group(1).trim();
+                continue;
+            }
+            Matcher level = LEVEL.matcher(line);
+            if (level.matches()) {
+                Integer v = Levels.parse(level.group(1));
+                if (v == null) cur.problem = "Mức độ không hợp lệ (Dễ, Trung bình, Khó)";
+                else cur.level = v;
                 continue;
             }
             Matcher opt = OPTION.matcher(line);
@@ -144,7 +165,7 @@ public final class QuestionTextParser {
         else if (opts.stream().anyMatch(String::isEmpty)) errors.add(new Error(b.line, where + ": có phương án trống"));
         else if (b.correct < 0) errors.add(new Error(b.line, where + ": thiếu dòng \"Đáp án: X\" (hoặc dấu * trước đáp án đúng)"));
         else if (b.correct >= opts.size()) errors.add(new Error(b.line, where + ": đáp án " + (char) ('A' + b.correct) + " không có trong các phương án"));
-        else out.add(new Parsed(b.number, b.line, content, b.topic, opts, b.correct));
+        else out.add(new Parsed(b.number, b.line, content, b.topic, opts, b.correct, b.level));
     }
 
     private static final class Builder {
@@ -154,6 +175,7 @@ public final class QuestionTextParser {
         final List<StringBuilder> options = new ArrayList<>();
         String topic;
         int correct = -1;
+        int level;
         String problem;
 
         Builder(int number, int line, String topic) {

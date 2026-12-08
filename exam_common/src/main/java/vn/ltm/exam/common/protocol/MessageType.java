@@ -37,6 +37,10 @@ public enum MessageType {
     QUESTION_IMPORT_CSV,    // C2S
     QUESTION_IMPORT_RESULT, // S2C
     QUESTION_SAVED,         // S2C, phản hồi cho CREATE/UPDATE/DELETE
+    TOPIC_LIST,             // C2S, danh sách chủ đề (môn) kèm số câu theo mức độ
+    TOPIC_LIST_RESULT,      // S2C
+    UPLOAD_TOKEN,           // C2S, trang web xin mã dùng một lần để tải file qua HTTP POST /api/import
+    UPLOAD_TOKEN_RESULT,    // S2C
 
     // ===== Giám thị: kỳ thi =====
     EXAM_CREATE,        // C2S

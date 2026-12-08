@@ -4,10 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quản lý thi trắc nghiệm</title>
+<link rel="icon" type="image/png" href="/logo.png">
 <style>
   :root {
-    --bg: #f4f6fa; --card: #fff; --ink: #1d2433; --muted: #6b7384; --line: #dde2ec;
-    --brand: #1f6feb; --ok: #1a8f4c; --warn: #c77700; --bad: #d1343a;
+    --bg: #f3f8fc; --card: #fff; --ink: #1d2433; --muted: #6b7384; --line: #d3e2ef;
+    --brand: #015ca2; --ok: #1a8f4c; --warn: #c77700; --bad: #d1343a;
   }
   * { box-sizing: border-box; }
   body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
@@ -53,15 +54,15 @@
   .tablewrap { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; background: #fff; }
   th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { background: #f0f3f9; font-size: .88rem; white-space: nowrap; }
+  th { background: #e6f1fa; font-size: .88rem; white-space: nowrap; }
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   td .act { display: flex; flex-wrap: wrap; gap: .3rem; }
-  tr.sel td { background: #eef3ff; }
+  tr.sel td { background: #e6f1fa; }
   .badge { display: inline-block; padding: .05rem .5rem; border-radius: 999px; font-size: .82rem; background: #eef0f5; }
   .badge.ok { background: #e6f5ec; color: var(--ok); }
   .badge.warn { background: #fff3d6; color: #7a5200; }
   .badge.bad { background: #fdecec; color: var(--bad); }
-  .badge.run { background: #eef3ff; color: var(--brand); }
+  .badge.run { background: #e6f1fa; color: var(--brand); }
   .dot { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; background: #b5bbc9; margin-right: .35rem; }
   .dot.on { background: var(--ok); }
   .clock { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.3rem; color: var(--brand); }
@@ -85,6 +86,17 @@
   .toast.err { background: #8a1c20; }
   .chips { display: flex; flex-wrap: wrap; gap: .35rem; }
   .chips label { margin: 0; font-weight: 400; }
+
+  /* Chủ đề xanh – trắng theo logo */
+  .logo { display: block; width: 104px; height: 104px; margin: 0 auto 1rem; border-radius: 14px; }
+  #screen-login { background: linear-gradient(160deg, #015ca2 0%, #013f70 100%); }
+  #screen-login h1 { color: var(--brand); text-align: center; }
+  #screen-login h1 + .muted { text-align: center; }
+  h1, h2 { color: var(--brand); }
+  .topbar { background: var(--brand); border-bottom-color: var(--brand); color: #fff; }
+  .topbar button { background: #fff; border-color: #fff; color: var(--brand); font-weight: 600; }
+  nav { border-bottom: 2px solid var(--brand); }
+  th { color: var(--brand); }
 </style>
 </head>
 <body>
@@ -94,6 +106,7 @@
 <!-- Đăng nhập -->
 <section id="screen-login">
   <div class="card">
+    <img class="logo" src="/logo.png" alt="Logo">
     <h1 id="login-title">Quản lý thi trắc nghiệm</h1>
     <div class="muted" id="login-sub"></div>
     <form id="login-form" autocomplete="on">
@@ -138,10 +151,18 @@
             <div class="row">
               <div><label for="ex-dur">Thời gian (phút)</label><input id="ex-dur" type="number" min="1" max="600" value="30" required></div>
               <div><label for="ex-cnt">Số câu</label><input id="ex-cnt" type="number" min="1" max="500" value="20" required></div>
-              <div><label for="ex-topic">Chủ đề (tùy chọn)</label><input id="ex-topic" type="text"></div>
+              <div><label for="ex-topic">Môn / chủ đề</label><select id="ex-topic"></select></div>
             </div>
+            <div class="row">
+              <div><label for="ex-easy">Số câu Dễ</label><input id="ex-easy" type="number" min="0" max="500"></div>
+              <div><label for="ex-medium">Trung bình</label><input id="ex-medium" type="number" min="0" max="500"></div>
+              <div><label for="ex-hard">Khó</label><input id="ex-hard" type="number" min="0" max="500"></div>
+              <div class="fit"><button type="button" id="ex-split">Chia đều</button></div>
+            </div>
+            <div class="muted" id="ex-avail"></div>
+            <div class="muted">Bỏ trống cả ba ô mức độ = rút ngẫu nhiên, không phân mức.</div>
             <label class="check"><input id="ex-shuffle" type="checkbox" checked> Xáo trộn câu hỏi và đáp án</label>
-            <label class="check"><input id="ex-late" type="checkbox" checked> Cho vào muộn</label>
+            <label class="check"><input id="ex-late" type="checkbox" checked> Cho vào muộn (tối đa 15 phút)</label>
             <div><button class="primary" style="margin-top:.5rem">Tạo phòng thi</button></div>
           </form>
         </div>
@@ -174,7 +195,7 @@
           <div class="fit"><button class="primary">Thêm / cập nhật</button></div>
         </form>
         <div class="row" style="margin-top:.75rem">
-          <div><label for="st-import">Nhập danh sách từ CSV (<code>student_code,full_name,class_name[,password]</code>)</label>
+          <div><label for="st-import">Nhập danh sách từ CSV (<code>student_code,full_name,class_name[,password]</code>, tối đa 100 MB / 20.000 dòng)</label>
             <input id="st-import" type="file" accept=".csv,.txt,text/csv"></div>
         </div>
         <form id="student-filter" class="row" style="margin-top:.5rem">
@@ -229,8 +250,8 @@
           <div class="fit"><button type="button" id="q-new" class="primary">Thêm câu hỏi</button></div>
         </form>
         <div class="row" style="margin-top:.5rem">
-          <div><label for="q-import">Nhập từ CSV (<code>content,topic,A,B,C,D,correct</code>, UTF-8, có dòng tiêu đề)</label>
-            <input id="q-import" type="file" accept=".csv,.txt,text/csv"></div>
+          <div><label for="q-import">Nhập từ file CSV, Word, PDF, TXT (tối đa 100 MB / 50.000 câu). CSV: <code>content,topic,A,B,C,D,correct,level</code>. Word/PDF/TXT: "Câu 1: ...", các dòng "A. ..." đến "D. ...", "Đáp án: B", "Mức độ: Dễ"</label>
+            <input id="q-import" type="file" accept=".csv,.docx,.pdf,.txt"></div>
         </div>
         <div class="muted" id="q-count" style="margin:.75rem 0"></div>
         <div id="q-list"></div>
@@ -275,8 +296,11 @@
     <h2 id="qd-title">Câu hỏi</h2>
     <label for="qd-content">Nội dung</label>
     <textarea id="qd-content" rows="3" required></textarea>
-    <label for="qd-topic">Chủ đề</label>
-    <input id="qd-topic" type="text">
+    <label for="qd-topic">Môn / chủ đề</label>
+    <input id="qd-topic" type="text" list="topic-names" autocomplete="off">
+    <datalist id="topic-names"></datalist>
+    <label for="qd-level">Mức độ</label>
+    <select id="qd-level"><option value="1">Dễ</option><option value="2">Trung bình</option><option value="3">Khó</option></select>
     <label>Các phương án (chọn nút tròn ở đáp án đúng, 2–6 phương án)</label>
     <div id="qd-options"></div>
     <button type="button" id="qd-add" class="sm">+ Thêm phương án</button>
@@ -430,7 +454,7 @@ $('logout-btn').onclick = () => {
 };
 function refreshAll() {
   send('EXAM_LIST');
-  if (IS_ADMIN) { send('SERIES_LIST'); send('PROCTOR_LIST'); loadStudents(); loadQuestions(); }
+  if (IS_ADMIN) { send('SERIES_LIST'); send('PROCTOR_LIST'); send('TOPIC_LIST'); loadStudents(); loadQuestions(); }
 }
 
 /* ---------------- Điều hướng ---------------- */
@@ -467,10 +491,11 @@ function handle(msg) {
     case 'STUDENT_IMPORT_RESULT': importReport('Nhập thí sinh', data, 'thí sinh'); loadStudents(); break;
     case 'ROOM_ASSIGN_RESULT': onAssignment(data); break;
     case 'QUESTION_LIST_RESULT': renderQuestions(data); break;
+    case 'TOPIC_LIST_RESULT': S.topics = data.items || []; fillTopics(); break;
     case 'QUESTION_SAVED':
       toast({ CREATED: 'Đã thêm', UPDATED: 'Đã sửa', DELETED: 'Đã xóa' }[data.action] + ' câu hỏi #' + data.questionId);
-      loadQuestions(); break;
-    case 'QUESTION_IMPORT_RESULT': importReport('Nhập câu hỏi', data, 'câu hỏi'); loadQuestions(); break;
+      loadQuestions(); send('TOPIC_LIST'); break;
+    case 'QUESTION_IMPORT_RESULT': importReport('Nhập câu hỏi', data, 'câu hỏi'); loadQuestions(); send('TOPIC_LIST'); break;
     case 'MONITOR_SNAPSHOT': onSnapshot(data); break;
     case 'MONITOR_UPDATE': onMonitorUpdate(data); break;
     case 'VIOLATION': addViolation(data); break;
@@ -487,16 +512,32 @@ function importReport(title, r, what) {
   let t = title + ': ' + r.imported + ' ' + what + ' thành công';
   const errs = r.errors || [];
   if (errs.length) {
-    t += ', ' + errs.length + ' dòng bị bỏ qua:\n' + errs.slice(0, 15).map(e => '• Dòng ' + e.line + ': ' + e.message).join('\n') + (errs.length > 15 ? '\n...' : '');
+    t += ', ' + (r.errorCount || errs.length) + ' dòng bị bỏ qua:\n' + errs.slice(0, 15).map(e => '• Dòng ' + e.line + ': ' + e.message).join('\n') + (errs.length > 15 ? '\n...' : '');
     alert(t);
   }
-  toast(title + ': ' + r.imported + ' ' + what + (errs.length ? ', ' + errs.length + ' dòng lỗi' : ''), errs.length > 0);
+  toast(title + ': ' + r.imported + ' ' + what + (errs.length ? ', ' + (r.errorCount || errs.length) + ' dòng lỗi' : ''), errs.length > 0);
 }
-async function readFileText(input) {
-  const f = input.files[0]; input.value = '';
-  if (!f) return null;
-  if (f.size > 8 * 1024 * 1024) { toast('File quá lớn (tối đa 8 MB)', true); return null; }
-  return (await f.text()).replace(/^﻿/, '');
+const errorLines = errs => errs.slice(0, 15).map(e => '• Dòng ' + e.line + ': ' + e.message).join('\n') + (errs.length > 15 ? '\n...' : '');
+/* Tải file qua HTTP: xin mã dùng một lần qua WebSocket rồi POST nội dung file. */
+async function uploadFile(input, kind, preview, file = input.files[0]) {
+  input.value = '';
+  if (!file) return null;
+  if (file.size > 100 * 1024 * 1024) { toast('File quá lớn (tối đa 100 MB)', true); return null; }
+  const ticket = await new Promise(resolve => {
+    if (!send('UPLOAD_TOKEN', {}, (type, data) => resolve(type === 'UPLOAD_TOKEN_RESULT' ? data : null))) resolve(null);
+  });
+  if (!ticket || !ticket.token) return null;
+  toast('Đang xử lý file ' + file.name + '…');
+  try {
+    const res = await fetch('/api/import?kind=' + kind + '&preview=' + preview + '&name=' + encodeURIComponent(file.name),
+      { method: 'POST', headers: { 'X-Upload-Token': ticket.token }, body: file });
+    const body = await res.json();
+    if (!res.ok) { toast(body.message || 'Tải file thất bại', true); return null; }
+    return { ...body, imported: body.count };
+  } catch (e) {
+    toast('Không tải được file lên máy chủ', true);
+    return null;
+  }
 }
 
 /* ---------------- Phòng thi ---------------- */
@@ -533,10 +574,38 @@ function fillSeriesSelect() {
   sel.replaceChildren(...S.series.map(s => h('option', { value: s.seriesId }, s.name + ' (' + s.roomCount + ' phòng)')));
   if (cur) sel.value = cur;
 }
+/* Môn thi: giá trị '' = mọi môn */
+function fillTopics() {
+  const named = (S.topics || []).filter(t => t.topic);
+  const sel = $('ex-topic'), cur = sel.value;
+  sel.replaceChildren(h('option', { value: '' }, 'Tất cả môn'), ...named.map(t => h('option', { value: t.topic }, t.topic)));
+  sel.value = named.some(t => t.topic === cur) ? cur : '';
+  $('topic-names').replaceChildren(...named.map(t => h('option', { value: t.topic })));
+  showAvailable();
+}
+function showAvailable() {
+  const topic = $('ex-topic').value;
+  const list = (S.topics || []).filter(t => !topic || t.topic === topic);
+  const sum = k => list.reduce((a, t) => a + t[k], 0);
+  $('ex-avail').textContent = 'Ngân hàng đang có: ' + sum('easy') + ' dễ · ' + sum('medium') + ' trung bình · ' + sum('hard') + ' khó';
+}
+const LEVEL_INPUTS = ['ex-easy', 'ex-medium', 'ex-hard'];
+function sumLevels() {
+  if (LEVEL_INPUTS.some(id => $(id).value !== '')) $('ex-cnt').value = LEVEL_INPUTS.reduce((a, id) => a + (+$(id).value || 0), 0);
+}
+LEVEL_INPUTS.forEach(id => $(id).oninput = sumLevels);
+$('ex-topic').onchange = showAvailable;
+$('ex-split').onclick = () => {
+  const n = +$('ex-cnt').value || 0, base = Math.floor(n / 3), rest = n % 3;
+  $('ex-easy').value = base + (rest > 1 ? 1 : 0);
+  $('ex-medium').value = base + (rest > 0 ? 1 : 0);
+  $('ex-hard').value = base;
+};
 $('series-form').onsubmit = e => {
   e.preventDefault();
   if (send('SERIES_CREATE', { name: $('series-name').value.trim() })) $('series-name').value = '';
 };
+const levelCount = id => $(id).value === '' ? null : +$(id).value;
 $('exam-form').onsubmit = e => {
   e.preventDefault();
   if (!$('ex-series').value) { toast('Hãy tạo kỳ thi trước', true); return; }
@@ -545,7 +614,8 @@ $('exam-form').onsubmit = e => {
     name: $('ex-name').value.trim(), roomCode: $('ex-code').value.trim().toUpperCase(),
     durationMinutes: +$('ex-dur').value, questionCount: +$('ex-cnt').value,
     shuffleQuestions: shuffle, shuffleOptions: shuffle, allowLateJoin: $('ex-late').checked,
-    topic: $('ex-topic').value.trim() || null, seriesId: +$('ex-series').value,
+    topic: $('ex-topic').value || null, seriesId: +$('ex-series').value,
+    easyCount: levelCount('ex-easy'), mediumCount: levelCount('ex-medium'), hardCount: levelCount('ex-hard'),
   });
   if (ok) { $('ex-name').value = ''; $('ex-code').value = ''; }
 };
@@ -576,8 +646,8 @@ function renderStudents(r) {
   $('students-table').replaceChildren(table(['Mã SV', 'Họ tên', 'Lớp'], items.map(s => row([s.studentCode, s.fullName, s.className || '']))));
 }
 $('st-import').onchange = async e => {
-  const csv = await readFileText(e.target);
-  if (csv != null) send('STUDENT_IMPORT_CSV', { csv });
+  const r = await uploadFile(e.target, 'students', false);
+  if (r) { importReport('Nhập thí sinh', r, 'thí sinh'); loadStudents(); }
 };
 
 /* ---------------- Phân công ---------------- */
@@ -625,15 +695,23 @@ function renderQuestions(r) {
   $('q-count').textContent = 'Tổng ' + r.total + ' câu' + (r.total > items.length ? ' (hiển thị ' + items.length + ' đầu tiên)' : '');
   $('q-list').replaceChildren(...items.map(q => h('div', { class: 'q' },
     h('div', { class: 'head' },
-      h('div', null, h('span', { class: 'muted' }, '#' + q.questionId + (q.topic ? ' · ' + q.topic : '')), h('div', { class: 'content' }, q.content)),
+      h('div', null, h('span', { class: 'muted' }, '#' + q.questionId + (q.topic ? ' · ' + q.topic : '') + ' · ' + ['Dễ', 'Trung bình', 'Khó'][q.level - 1]), h('div', { class: 'content' }, q.content)),
       h('div', { class: 'act', style: 'display:flex;gap:.3rem;align-items:flex-start' },
         btn('Sửa', () => openQuestionDialog(q)),
         btn('Xóa', () => { if (confirm('Xóa câu hỏi #' + q.questionId + '?')) send('QUESTION_DELETE', { questionId: q.questionId }); }, 'danger'))),
     q.options.map((o, i) => h('div', { class: 'opt' + (o.correct ? ' correct' : '') }, String.fromCharCode(65 + i) + '. ' + o.content + (o.correct ? '  ✓' : ''))))));
 }
 $('q-import').onchange = async e => {
-  const csv = await readFileText(e.target);
-  if (csv != null) send('QUESTION_IMPORT_CSV', { csv });
+  const input = e.target, file = input.files[0];
+  // Word/PDF/TXT: xem trước số câu nhận dạng được rồi mới nhập; CSV được nhập ngay
+  let r = await uploadFile(input, 'questions', true, file);
+  if (r && r.preview) {
+    const bad = r.errorCount ? '\n\n' + r.errorCount + ' đoạn không nhận dạng được (sẽ bỏ qua):\n' + errorLines(r.errors) : '';
+    if (!r.count) { alert('Không nhận dạng được câu hỏi nào.' + bad); return; }
+    if (!confirm('Nhận dạng được ' + r.count + ' câu hỏi từ file ' + r.kind + '.' + bad + '\n\nNhập các câu này vào ngân hàng?')) return;
+    r = await uploadFile(input, 'questions', false, file);
+  }
+  if (r) { importReport('Nhập câu hỏi', r, 'câu hỏi'); loadQuestions(); send('TOPIC_LIST'); }
 };
 let editingQ = null;
 function openQuestionDialog(q) {
@@ -641,6 +719,7 @@ function openQuestionDialog(q) {
   $('qd-title').textContent = q ? 'Sửa câu hỏi #' + q.questionId : 'Thêm câu hỏi';
   $('qd-content').value = q ? q.content : '';
   $('qd-topic').value = q && q.topic ? q.topic : '';
+  $('qd-level').value = q ? q.level : 2;
   $('qd-options').replaceChildren();
   const opts = q ? q.options : [{ content: '', correct: true }, { content: '' }, { content: '' }, { content: '' }];
   opts.forEach(o => addOptionRow(o.content, !!o.correct));
@@ -663,7 +742,7 @@ $('q-form').onsubmit = e => {
   const correctIndex = rows.findIndex(r => r.querySelector('input[type=radio]').checked);
   if (correctIndex < 0) { toast('Hãy chọn đáp án đúng', true); return; }
   const req = { content: $('qd-content').value.trim(), topic: $('qd-topic').value.trim() || null,
-    options: rows.map(r => r.querySelector('input[type=text]').value.trim()), correctIndex };
+    options: rows.map(r => r.querySelector('input[type=text]').value.trim()), correctIndex, level: +$('qd-level').value };
   if (editingQ) req.questionId = editingQ.questionId;
   if (send(editingQ ? 'QUESTION_UPDATE' : 'QUESTION_CREATE', req)) $('q-dialog').close();
 };

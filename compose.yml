@@ -54,5 +54,19 @@ services:
       - ./certs:/certs:ro      # (tùy chọn) đặt fullchain.pem + privkey.pem vào ./certs để bật TLS; thư mục trống = không mã hóa
     restart: unless-stopped
 
+  # (tùy chọn) Cloudflare Tunnel cho thí sinh + giám thị truy cập từ Internet; quy tắc ở cloudflared/config.yml.
+  # Bật bằng cách thêm COMPOSE_PROFILES=tunnel và TUNNEL_ID=<mã tunnel> vào .env
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: exam_tunnel
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate --config /etc/cloudflared/config.yml run ${TUNNEL_ID:-}
+    user: "0"   # để đọc được credentials.json gắn từ máy chủ
+    volumes:
+      - ./cloudflared:/etc/cloudflared:ro
+    depends_on:
+      - exam_server
+    restart: unless-stopped
+
 volumes:
   mssql-data:
