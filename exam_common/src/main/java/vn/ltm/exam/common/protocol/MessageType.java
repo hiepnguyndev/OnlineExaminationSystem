@@ -8,6 +8,7 @@ public enum MessageType {
     // ===== Chung (cả thí sinh và giám thị) =====
     LOGIN,              // C2S
     LOGIN_OK,           // S2C
+    RESUME,             // C2S, vào lại bằng mã phiên (trang web tải lại); trả LOGIN_OK hoặc ERROR
     LOGOUT,             // C2S
     PING,               // C2S, mỗi 5 giây
     PONG,               // S2C
@@ -34,6 +35,9 @@ public enum MessageType {
     QUESTION_CREATE,        // C2S
     QUESTION_UPDATE,        // C2S
     QUESTION_DELETE,        // C2S
+    QUESTION_DELETE_MANY,   // C2S, xóa nhiều câu đã chọn
+    QUESTIONS_DELETED,      // S2C, phản hồi cho QUESTION_DELETE_MANY và QUESTION_DEDUP
+    QUESTION_DEDUP,         // C2S, dọn câu trùng trong ngân hàng (giữ bản cũ nhất)
     QUESTION_IMPORT_CSV,    // C2S
     QUESTION_IMPORT_RESULT, // S2C
     QUESTION_SAVED,         // S2C, phản hồi cho CREATE/UPDATE/DELETE
@@ -83,6 +87,9 @@ public enum MessageType {
     STUDENT_IMPORT_CSV, // C2S, nhập danh sách thí sinh từ CSV
     STUDENT_IMPORT_RESULT, // S2C
     ACCOUNT_SAVED,      // S2C, phản hồi cho PROCTOR_CREATE / STUDENT_CREATE
+    PROCTOR_DELETE,     // C2S, xóa nhiều giám thị
+    STUDENT_DELETE,     // C2S, xóa nhiều thí sinh
+    ACCOUNT_DELETED,    // S2C, phản hồi cho PROCTOR_DELETE / STUDENT_DELETE
 
     // ===== Quản trị: phân công phòng thi =====
     ROOM_ASSIGN_SET,    // C2S, gán giám thị / thí sinh vào phòng

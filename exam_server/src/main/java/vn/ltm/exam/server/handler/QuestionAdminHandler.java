@@ -34,6 +34,13 @@ public class QuestionAdminHandler {
         router.register(MessageType.QUESTION_CREATE, Access.ADMIN, this::create);
         router.register(MessageType.QUESTION_UPDATE, Access.ADMIN, this::update);
         router.register(MessageType.QUESTION_DELETE, Access.ADMIN, this::delete);
+        router.register(MessageType.QUESTION_DELETE_MANY, Access.ADMIN, (client, msg) ->
+                client.send(MessageType.QUESTIONS_DELETED, msg.getReqId(), service.deleteMany(
+                        msg.dataAs(vn.ltm.exam.common.dto.Dtos.QuestionDeleteManyRequest.class).questionIds(),
+                        client.session().username())));
+        router.register(MessageType.QUESTION_DEDUP, Access.ADMIN, (client, msg) ->
+                client.send(MessageType.QUESTIONS_DELETED, msg.getReqId(),
+                        service.removeDuplicates(client.session().username())));
         router.register(MessageType.QUESTION_IMPORT_CSV, Access.ADMIN, this::importCsv);
     }
 

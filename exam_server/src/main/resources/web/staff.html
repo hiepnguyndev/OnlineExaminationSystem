@@ -33,6 +33,23 @@
   .row { display: flex; flex-wrap: wrap; gap: .75rem; align-items: flex-end; }
   .row > div { flex: 1 1 140px; min-width: 120px; }
   .row > .fit { flex: 0 0 auto; min-width: 0; }
+  .lh { display: flex; align-items: center; gap: .45rem; margin: .75rem 0 .25rem; }
+  .lh label { margin: 0; }
+  .pct { display: inline-flex; align-items: center; flex: 0 0 auto; padding: 0 .5rem 0 .3rem; border: 1px solid; border-radius: 999px;
+         font-size: .8rem; font-weight: 700; line-height: 1.5; }
+  .pct input[type=number] { width: 1.9rem; padding: 0 .1rem; border: 0; background: transparent; color: inherit;
+         font: inherit; text-align: right; -moz-appearance: textfield; appearance: textfield; }
+  .pct input::-webkit-outer-spin-button, .pct input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .pct input:focus { outline: none; }
+  .pct:focus-within { box-shadow: 0 0 0 2px currentColor; }
+  .pct.easy { color: #15803d; background: #ecfdf3; border-color: #86efac; }
+  .pct.medium { color: #c2410c; background: #fff7ed; border-color: #fdba74; }
+  .pct.hard { color: #b91c1c; background: #fef2f2; border-color: #fca5a5; }
+  .selbar { display: flex; align-items: center; justify-content: flex-end; gap: .75rem; margin-bottom: .4rem; }
+  .selbar .muted { flex: 1 1 auto; }
+  th.sel, td.sel { width: 2rem; text-align: center; }
+  td.sel input, th.sel input { width: auto; cursor: pointer; }
+  tr.picked td { background: #eef4ff; }
   .check { display: inline-flex; align-items: center; gap: .4rem; font-weight: 400; margin: .5rem 1rem .25rem 0; }
   .check input { width: auto; }
   .msg { margin-top: 1rem; padding: .6rem .75rem; border-radius: 8px; background: #fdecec; color: #8a1c20; display: none; }
@@ -58,6 +75,15 @@
   td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   td .act { display: flex; flex-wrap: wrap; gap: .3rem; }
   tr.sel td { background: #e6f1fa; }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover td { background: #f1f7fc; }
+  tr.clickable.sel td { background: #e6f1fa; }
+  .inline-form { display: flex; gap: .5rem; align-items: center; flex: 0 1 460px; }
+  .inline-form input { flex: 1; min-width: 180px; }
+  .form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .5rem; margin-top: .5rem; }
+  .form-foot button { margin-left: auto; }
+  #exam-detail { margin-top: 1.25rem; }
+  #exam-detail h3 { margin: 0 0 .5rem; }
   .badge { display: inline-block; padding: .05rem .5rem; border-radius: 999px; font-size: .82rem; background: #eef0f5; }
   .badge.ok { background: #e6f5ec; color: var(--ok); }
   .badge.warn { background: #fff3d6; color: #7a5200; }
@@ -76,6 +102,11 @@
   .q .opt { padding-left: 1rem; }
   .q .opt.correct { color: var(--ok); font-weight: 600; }
   .q .head { display: flex; justify-content: space-between; gap: .5rem; }
+  .q .head .pick { width: auto; margin: .2rem .25rem 0 0; cursor: pointer; flex: 0 0 auto; }
+  .q .head .body { flex: 1 1 auto; min-width: 0; }
+  .q.picked { background: #eef4ff; border-color: #9ec0ff; }
+  .q .opt { padding-left: 1.6rem; }
+  .selbar .check { margin: 0; }
   .q .content { white-space: pre-wrap; word-break: break-word; font-weight: 600; }
   dialog { border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem; width: min(640px, 94vw); }
   dialog::backdrop { background: rgba(15, 20, 35, .55); }
@@ -117,7 +148,6 @@
       <button id="login-btn" class="primary full" type="submit">Đăng nhập</button>
       <div id="login-msg" class="msg"></div>
     </form>
-    <p class="muted" style="margin:1rem 0 0;font-size:.9rem" id="switch-role"></p>
   </div>
 </section>
 
@@ -131,45 +161,41 @@
   <main>
     <!-- Phòng thi -->
     <div id="tab-exams" class="tab">
-      <div id="admin-create" class="grid2 hidden">
-        <div class="card">
-          <h2>Tạo kỳ thi</h2>
-          <form id="series-form" class="row">
-            <div><label for="series-name">Tên kỳ thi</label><input id="series-name" type="text" required maxlength="200" placeholder="Giữa kỳ Lập trình mạng"></div>
-            <div class="fit"><button class="primary">Tạo kỳ thi</button></div>
+      <div class="card">
+        <div class="row" style="align-items:center">
+          <h2 style="flex:1;margin:0" id="exams-title">Kỳ thi</h2>
+          <form id="series-form" class="inline-form hidden">
+            <input id="series-name" type="text" required maxlength="200" placeholder="Tên kỳ thi mới, vd: Giữa kỳ Lập trình mạng" aria-label="Tên kỳ thi mới">
+            <button class="primary">Tạo kỳ thi</button>
           </form>
-          <div class="muted" style="margin-top:.5rem">Một kỳ thi gồm nhiều phòng thi; mỗi phòng có đề và giờ bắt đầu riêng.</div>
+          <div class="fit"><button id="exams-refresh">Làm mới</button></div>
         </div>
-        <div class="card">
+        <div class="tablewrap" id="exams-table" style="margin-top:.75rem"></div>
+        <div id="exam-detail" class="hidden"></div>
+      </div>
+      <div id="admin-create" class="card hidden">
           <h2>Tạo phòng thi</h2>
           <form id="exam-form">
             <div class="row">
               <div><label for="ex-series">Kỳ thi</label><select id="ex-series" required></select></div>
               <div><label for="ex-name">Tên phòng</label><input id="ex-name" type="text" required maxlength="200"></div>
               <div><label for="ex-code">Mã phòng</label><input id="ex-code" type="text" required maxlength="30" placeholder="P101"></div>
-            </div>
-            <div class="row">
-              <div><label for="ex-dur">Thời gian (phút)</label><input id="ex-dur" type="number" min="1" max="600" value="30" required></div>
-              <div><label for="ex-cnt">Số câu</label><input id="ex-cnt" type="number" min="1" max="500" value="20" required></div>
               <div><label for="ex-topic">Môn / chủ đề</label><select id="ex-topic"></select></div>
             </div>
-            <div class="row">
-              <div><label for="ex-easy">Số câu Dễ</label><input id="ex-easy" type="number" min="0" max="500"></div>
-              <div><label for="ex-medium">Trung bình</label><input id="ex-medium" type="number" min="0" max="500"></div>
-              <div><label for="ex-hard">Khó</label><input id="ex-hard" type="number" min="0" max="500"></div>
-              <div class="fit"><button type="button" id="ex-split">Chia đều</button></div>
+            <div class="row" style="margin-top:.5rem">
+              <div><label for="ex-dur">Thời gian (phút)</label><input id="ex-dur" type="number" min="1" max="600" value="30" required></div>
+              <div><label for="ex-cnt">Số câu</label><input id="ex-cnt" type="number" min="1" max="500" value="20" required></div>
+              <div><div class="lh"><label for="ex-easy">Dễ</label><span class="pct easy"><input id="ex-easy-p" type="number" min="0" max="100" value="30" title="Tỉ lệ % câu Dễ">%</span></div><input id="ex-easy" type="number" min="0" max="500"></div>
+              <div><div class="lh"><label for="ex-medium">Trung bình</label><span class="pct medium"><input id="ex-medium-p" type="number" min="0" max="100" value="30" title="Tỉ lệ % câu Trung bình">%</span></div><input id="ex-medium" type="number" min="0" max="500"></div>
+              <div><div class="lh"><label for="ex-hard">Khó</label><span class="pct hard"><input id="ex-hard-p" type="number" min="0" max="100" value="40" title="Tỉ lệ % câu Khó">%</span></div><input id="ex-hard" type="number" min="0" max="500"></div>
             </div>
-            <div class="muted" id="ex-avail"></div>
-            <div class="muted">Bỏ trống cả ba ô mức độ = rút ngẫu nhiên, không phân mức.</div>
-            <label class="check"><input id="ex-shuffle" type="checkbox" checked> Xáo trộn câu hỏi và đáp án</label>
-            <label class="check"><input id="ex-late" type="checkbox" checked> Cho vào muộn (tối đa 15 phút)</label>
-            <div><button class="primary" style="margin-top:.5rem">Tạo phòng thi</button></div>
+            <div class="muted" id="ex-avail" style="margin-top:.4rem"></div>
+            <div class="form-foot">
+              <label class="check"><input id="ex-shuffle" type="checkbox" checked> Xáo trộn câu hỏi và đáp án</label>
+              <label class="check"><input id="ex-late" type="checkbox" checked> Cho vào muộn (tối đa 15 phút)</label>
+              <button class="primary">Tạo phòng thi</button>
+            </div>
           </form>
-        </div>
-      </div>
-      <div class="card">
-        <div class="row"><h2 style="flex:1;margin:0" id="exams-title">Phòng thi</h2><div class="fit"><button id="exams-refresh">Làm mới</button></div></div>
-        <div class="tablewrap" id="exams-table"></div>
       </div>
     </div>
 
@@ -183,7 +209,8 @@
           <div><label for="pc-pass">Mật khẩu</label><input id="pc-pass" type="password" required autocomplete="new-password"></div>
           <div class="fit"><button class="primary">Tạo giám thị</button></div>
         </form>
-        <div class="tablewrap" id="proctors-table" style="margin-top:.75rem"></div>
+        <div class="selbar" style="margin-top:.75rem"><button type="button" class="sm danger" id="proctors-del" disabled>Xóa đã chọn</button></div>
+        <div class="tablewrap" id="proctors-table"></div>
       </div>
       <div class="card">
         <h2>Thí sinh</h2>
@@ -195,15 +222,15 @@
           <div class="fit"><button class="primary">Thêm / cập nhật</button></div>
         </form>
         <div class="row" style="margin-top:.75rem">
-          <div><label for="st-import">Nhập danh sách từ CSV (<code>student_code,full_name,class_name[,password]</code>, tối đa 100 MB / 20.000 dòng)</label>
+          <div><label for="st-import">Nhập danh sách từ CSV</label>
             <input id="st-import" type="file" accept=".csv,.txt,text/csv"></div>
         </div>
         <form id="student-filter" class="row" style="margin-top:.5rem">
           <div><label for="sf-key">Tìm theo mã / tên</label><input id="sf-key" type="text"></div>
-          <div><label for="sf-class">Lớp</label><input id="sf-class" type="text"></div>
+          <div><label for="sf-class">Lớp</label><select id="sf-class"><option value="">Tất cả lớp</option></select></div>
           <div class="fit"><button>Tìm</button></div>
         </form>
-        <div class="muted" id="students-count" style="margin-top:.5rem"></div>
+        <div class="selbar" style="margin-top:.5rem"><span class="muted" id="students-count"></span><button type="button" class="sm danger" id="students-del" disabled>Xóa đã chọn</button></div>
         <div class="tablewrap" id="students-table"></div>
       </div>
     </div>
@@ -225,12 +252,8 @@
             </div>
             <div>
               <h3>Thêm thí sinh vào phòng</h3>
-              <label for="as-codes">Mã sinh viên (cách nhau bằng dấu phẩy, khoảng trắng hoặc xuống dòng)</label>
-              <textarea id="as-codes" rows="3"></textarea>
-              <label for="as-class">Hoặc thêm cả lớp</label>
-              <input id="as-class" type="text">
-              <label class="check"><input id="as-replace" type="checkbox"> Thay thế toàn bộ danh sách hiện có (chỉ khi phòng chưa thi)</label>
-              <div><button id="as-add" class="primary" style="margin-top:.4rem">Thêm thí sinh</button></div>
+              <label for="as-file">Nhập danh sách thí sinh</label>
+              <input id="as-file" type="file" accept=".csv,.txt,.docx,.pdf,text/csv,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
             </div>
           </div>
           <h3 id="as-count"></h3>
@@ -245,15 +268,20 @@
         <h2>Ngân hàng câu hỏi</h2>
         <form id="q-filter" class="row">
           <div><label for="qf-key">Từ khóa</label><input id="qf-key" type="text"></div>
-          <div><label for="qf-topic">Chủ đề</label><input id="qf-topic" type="text"></div>
+          <div><label for="qf-topic">Chủ đề</label><select id="qf-topic"><option value="">Tất cả chủ đề</option></select></div>
           <div class="fit"><button>Tìm</button></div>
           <div class="fit"><button type="button" id="q-new" class="primary">Thêm câu hỏi</button></div>
         </form>
         <div class="row" style="margin-top:.5rem">
-          <div><label for="q-import">Nhập từ file CSV, Word, PDF, TXT (tối đa 100 MB / 50.000 câu). CSV: <code>content,topic,A,B,C,D,correct,level</code>. Word/PDF/TXT: "Câu 1: ...", các dòng "A. ..." đến "D. ...", "Đáp án: B", "Mức độ: Dễ"</label>
+          <div><label for="q-import">Nhập câu hỏi từ file</label>
             <input id="q-import" type="file" accept=".csv,.docx,.pdf,.txt"></div>
         </div>
-        <div class="muted" id="q-count" style="margin:.75rem 0"></div>
+        <div class="selbar" style="margin:.75rem 0">
+          <label class="check"><input type="checkbox" id="q-all"> Chọn tất cả</label>
+          <span class="muted" id="q-count"></span>
+          <button type="button" class="sm danger" id="q-del" disabled>Xóa đã chọn</button>
+          <button type="button" class="sm" id="q-dedup" title="Xóa các câu trùng nội dung, phương án và đáp án; giữ lại bản cũ nhất">Dọn câu trùng</button>
+        </div>
         <div id="q-list"></div>
       </div>
     </div>
@@ -342,6 +370,33 @@ function table(headers, rows, numCols) {
     })));
 }
 const row = (cells, cls) => ({ cells, cls });
+/* Bảng có cột hộp kiểm: sel là Set khóa đang chọn (giữ qua các lần vẽ lại), onChange(sel) khi chọn thay đổi */
+function selectTable(headers, items, keyOf, cellsOf, sel, onChange) {
+  for (const k of [...sel]) if (!items.some(it => keyOf(it) === k)) sel.delete(k);
+  if (!items.length) { onChange(sel); return h('div', { class: 'muted' }, 'Không có dữ liệu.'); }
+  const boxes = [];
+  const all = h('input', { type: 'checkbox', title: 'Chọn tất cả' });
+  const sync = () => {
+    all.checked = sel.size === items.length; all.indeterminate = sel.size > 0 && sel.size < items.length;
+    boxes.forEach(b => b.closest('tr').classList.toggle('picked', b.checked));
+    onChange(sel);
+  };
+  all.onchange = () => { items.forEach(it => all.checked ? sel.add(keyOf(it)) : sel.delete(keyOf(it))); boxes.forEach(b => b.checked = all.checked); sync(); };
+  const tbody = h('tbody', null, items.map(it => {
+    const k = keyOf(it);
+    const cb = h('input', { type: 'checkbox', checked: sel.has(k) });
+    cb.onchange = () => { cb.checked ? sel.add(k) : sel.delete(k); sync(); };
+    boxes.push(cb);
+    return h('tr', null, h('td', { class: 'sel' }, cb), cellsOf(it).map(c => h('td', null, c)));
+  }));
+  const t = h('table', null, h('thead', null, h('tr', null, h('th', { class: 'sel' }, all), headers.map(x => h('th', null, x)))), tbody);
+  sync();
+  return t;
+}
+function setDelButton(id, sel) {
+  $(id).disabled = !sel.size;
+  $(id).textContent = sel.size ? 'Xóa đã chọn (' + sel.size + ')' : 'Xóa đã chọn';
+}
 const pad = n => String(n).padStart(2, '0');
 function fmtClock(ms) { const s = Math.max(0, Math.floor(ms / 1000)); return pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); }
 const fmtDT = ms => ms ? new Date(ms).toLocaleString('vi-VN') : '';
@@ -379,6 +434,7 @@ function connect() {
     S.lastRx = Date.now();
     startPing();
     if (S.creds) doLogin();
+    else if (getResumeToken()) doResume();
   };
   ws.onmessage = ev => {
     if (S.ws !== ws) return;
@@ -393,8 +449,30 @@ function onDisconnected() {
   S.ws = null; S.loggedIn = false;
   if (S.intentionalClose) return;
   if (S.me) banner('Mất kết nối tới máy chủ – đang kết nối lại…');
-  else if (S.creds) showMsg('login-msg', 'Không kết nối được tới máy chủ. Đang thử lại…');
+  else if (S.creds || getResumeToken()) {
+    $('screen-login').style.visibility = '';
+    showMsg('login-msg', 'Không kết nối được tới máy chủ. Đang thử lại…');
+  }
   S.reconnectTimer = setTimeout(connect, 2000);
+}
+/* Mã phiên lưu theo từng tab (sessionStorage): F5 vào lại được, đóng tab là mất; KHÔNG lưu mật khẩu */
+const RESUME_KEY = 'exam-resume-' + ROLE;
+const getResumeToken = () => { try { return sessionStorage.getItem(RESUME_KEY); } catch (e) { return null; } };
+function setResumeToken(t) { try { t ? sessionStorage.setItem(RESUME_KEY, t) : sessionStorage.removeItem(RESUME_KEY); } catch (e) { } }
+let resumeTries = 0;
+function doResume() {
+  send('RESUME', { role: ROLE, token: getResumeToken() }, (type, data) => {
+    if (type === 'LOGIN_OK') { resumeTries = 0; onLoggedIn(data); return; }
+    if (data.code === 'ALREADY_LOGGED_IN' && ++resumeTries <= 5) {
+      setTimeout(() => { if (S.ws && S.ws.readyState === 1 && !S.loggedIn) doResume(); }, 2000);   // kết nối của trang cũ chưa kịp đóng
+      return;
+    }
+    resumeTries = 0;
+    setResumeToken(null);
+    $('screen-login').style.visibility = '';
+    if (!S.me) showMsg('login-msg', data.message || 'Hãy đăng nhập lại');
+    else { S.intentionalClose = true; alert(data.message || 'Phiên đăng nhập đã hết hạn, hãy đăng nhập lại'); location.reload(); }
+  });
 }
 function send(type, data, onReply) {
   if (!S.ws || S.ws.readyState !== 1) { toast('Chưa kết nối tới máy chủ', true); return false; }
@@ -437,6 +515,8 @@ $('login-form').onsubmit = e => {
 function onLoggedIn(d) {
   const first = !S.me;
   S.loggedIn = true; S.me = d; S.clockOffset = d.serverTime - Date.now();
+  if (d.resumeToken) setResumeToken(d.resumeToken);
+  $('screen-login').style.visibility = '';
   banner('');
   $('screen-login').classList.add('hidden');
   $('screen-app').classList.remove('hidden');
@@ -447,7 +527,7 @@ function onLoggedIn(d) {
   if (M.examId) send('MONITOR_SUBSCRIBE', { examId: M.examId });   // vào lại sau khi rớt mạng
 }
 $('logout-btn').onclick = () => {
-  S.intentionalClose = true; S.creds = null;
+  S.intentionalClose = true; S.creds = null; setResumeToken(null);
   if (S.ws && S.ws.readyState === 1) send('LOGOUT');
   if (S.ws) S.ws.close();
   location.reload();
@@ -464,6 +544,7 @@ const TABS = IS_ADMIN
 function buildNav() {
   $('nav').replaceChildren(...TABS.map(([id, label]) => h('button', { 'data-tab': id, onclick: () => gotoTab(id) }, label)));
   $('admin-create').classList.toggle('hidden', !IS_ADMIN);
+  $('series-form').classList.toggle('hidden', !IS_ADMIN);
   gotoTab('exams');
 }
 function gotoTab(id) {
@@ -480,7 +561,7 @@ function handle(msg) {
   switch (type) {
     case 'EXAM_LIST_RESULT': S.exams = data.items || []; renderExams(); fillRoomSelect(); break;
     case 'EXAM_UPDATED': onExamUpdated(data); break;
-    case 'SERIES_LIST_RESULT': S.series = data.items || []; fillSeriesSelect(); break;
+    case 'SERIES_LIST_RESULT': S.series = data.items || []; fillSeriesSelect(); renderExams(); break;
     case 'SERIES_SAVED': toast('Đã tạo kỳ thi "' + data.name + '" – hãy tạo các phòng thi cho kỳ thi này'); send('SERIES_LIST'); break;
     case 'PROCTOR_LIST_RESULT': S.proctors = data.items || []; renderProctors(); renderAssignProctors(); break;
     case 'STUDENT_LIST_RESULT': renderStudents(data); break;
@@ -488,6 +569,7 @@ function handle(msg) {
       toast((data.kind === 'PROCTOR' ? 'Giám thị ' : 'Thí sinh ') + data.username + (data.action === 'CREATED' ? ' đã được tạo' : ' đã được cập nhật'));
       if (data.kind === 'PROCTOR') send('PROCTOR_LIST'); else loadStudents();
       break;
+    case 'ACCOUNT_DELETED': onAccountDeleted(data); break;
     case 'STUDENT_IMPORT_RESULT': importReport('Nhập thí sinh', data, 'thí sinh'); loadStudents(); break;
     case 'ROOM_ASSIGN_RESULT': onAssignment(data); break;
     case 'QUESTION_LIST_RESULT': renderQuestions(data); break;
@@ -495,6 +577,7 @@ function handle(msg) {
     case 'QUESTION_SAVED':
       toast({ CREATED: 'Đã thêm', UPDATED: 'Đã sửa', DELETED: 'Đã xóa' }[data.action] + ' câu hỏi #' + data.questionId);
       loadQuestions(); send('TOPIC_LIST'); break;
+    case 'QUESTIONS_DELETED': onQuestionsDeleted(data); break;
     case 'QUESTION_IMPORT_RESULT': importReport('Nhập câu hỏi', data, 'câu hỏi'); loadQuestions(); send('TOPIC_LIST'); break;
     case 'MONITOR_SNAPSHOT': onSnapshot(data); break;
     case 'MONITOR_UPDATE': onMonitorUpdate(data); break;
@@ -502,34 +585,43 @@ function handle(msg) {
     case 'RESULTS': onResults(data); break;
     case 'KICKED':
       if (data.reason === 'HEARTBEAT_TIMEOUT') { if (S.ws) S.ws.close(); break; }
-      S.intentionalClose = true; S.creds = null;
+      S.intentionalClose = true; S.creds = null; setResumeToken(null);
       alert(data.message || 'Bạn đã bị ngắt kết nối.'); location.reload(); break;
     case 'ERROR': toast(data.message || 'Có lỗi xảy ra', true); break;
     default: break;      // PONG...
   }
 }
 function importReport(title, r, what) {
-  let t = title + ': ' + r.imported + ' ' + what + ' thành công';
+  const summary = r.note || (r.imported + ' ' + what + ' thành công' + (r.duplicates ? ', bỏ qua ' + r.duplicates + ' ' + what + ' trùng' : ''));
   const errs = r.errors || [];
   if (errs.length) {
-    t += ', ' + (r.errorCount || errs.length) + ' dòng bị bỏ qua:\n' + errs.slice(0, 15).map(e => '• Dòng ' + e.line + ': ' + e.message).join('\n') + (errs.length > 15 ? '\n...' : '');
-    alert(t);
+    alert(title + ': ' + summary + '\n\n' + (r.errorCount || errs.length) + ' dòng lỗi bị bỏ qua:\n' + errorLines(errs));
   }
-  toast(title + ': ' + r.imported + ' ' + what + (errs.length ? ', ' + (r.errorCount || errs.length) + ' dòng lỗi' : ''), errs.length > 0);
+  toast(title + ': ' + summary + (errs.length ? ', ' + (r.errorCount || errs.length) + ' dòng lỗi' : ''), errs.length > 0);
 }
 const errorLines = errs => errs.slice(0, 15).map(e => '• Dòng ' + e.line + ': ' + e.message).join('\n') + (errs.length > 15 ? '\n...' : '');
+const UPLOAD_FORMATS = {
+  questions: { re: /\.(csv|txt|docx|pdf)$/i, label: 'CSV, TXT, Word (.docx) hoặc PDF' },
+  roster:    { re: /\.(csv|txt|docx|pdf)$/i, label: 'CSV, TXT, Word (.docx) hoặc PDF' },
+  students:  { re: /\.(csv|txt)$/i, label: 'CSV hoặc TXT' },
+};
 /* Tải file qua HTTP: xin mã dùng một lần qua WebSocket rồi POST nội dung file. */
-async function uploadFile(input, kind, preview, file = input.files[0]) {
+async function uploadFile(input, kind, preview, file = input.files[0], extra = '') {
   input.value = '';
   if (!file) return null;
-  if (file.size > 100 * 1024 * 1024) { toast('File quá lớn (tối đa 100 MB)', true); return null; }
+  const fmt = UPLOAD_FORMATS[kind];
+  if (fmt && !fmt.re.test(file.name)) { toast('Sai định dạng file "' + file.name + '". Chỉ nhận file ' + fmt.label, true); return null; }
+  if (file.size > 100 * 1024 * 1024) {
+    toast('File "' + file.name + '" quá lớn (' + (file.size / 1024 / 1024).toFixed(1) + ' MB). Tối đa 100 MB', true);
+    return null;
+  }
   const ticket = await new Promise(resolve => {
     if (!send('UPLOAD_TOKEN', {}, (type, data) => resolve(type === 'UPLOAD_TOKEN_RESULT' ? data : null))) resolve(null);
   });
   if (!ticket || !ticket.token) return null;
   toast('Đang xử lý file ' + file.name + '…');
   try {
-    const res = await fetch('/api/import?kind=' + kind + '&preview=' + preview + '&name=' + encodeURIComponent(file.name),
+    const res = await fetch('/api/import?kind=' + kind + '&preview=' + preview + '&name=' + encodeURIComponent(file.name) + extra,
       { method: 'POST', headers: { 'X-Upload-Token': ticket.token }, body: file });
     const body = await res.json();
     if (!res.ok) { toast(body.message || 'Tải file thất bại', true); return null; }
@@ -541,8 +633,43 @@ async function uploadFile(input, kind, preview, file = input.files[0]) {
 }
 
 /* ---------------- Phòng thi ---------------- */
+/* Bảng kỳ thi; bấm một kỳ thi để xem chi tiết các phòng của kỳ thi đó (bấm lại để ẩn) */
+let OPEN_SERIES = null;
+function seriesKey(x) { return x.seriesId == null ? 'none' : String(x.seriesId); }
 function renderExams() {
-  const rows = S.exams.map(x => {
+  const groups = new Map();
+  if (IS_ADMIN) (S.series || []).forEach(s => groups.set(String(s.seriesId), { key: String(s.seriesId), name: s.name, rooms: [] }));
+  S.exams.forEach(x => {
+    const k = seriesKey(x);
+    if (!groups.has(k)) groups.set(k, { key: k, name: x.seriesName || 'Không thuộc kỳ thi', rooms: [] });
+    groups.get(k).rooms.push(x);
+  });
+  const list = [...groups.values()];
+  if (OPEN_SERIES && !groups.has(OPEN_SERIES)) OPEN_SERIES = null;
+  const cnt = (g, f) => g.rooms.filter(f).length;
+  const rows = list.map(g => row([h('b', null, g.name), g.rooms.length,
+    cnt(g, x => x.status === 'DRAFT'), cnt(g, x => x.status === 'OPEN' || x.status === 'RUNNING'), cnt(g, x => x.status === 'ENDED'),
+    h('span', { class: 'muted' }, OPEN_SERIES === g.key ? 'Ẩn ▴' : 'Chi tiết ▾')],
+    'clickable' + (OPEN_SERIES === g.key ? ' sel' : '')));
+  const tbl = table(['Kỳ thi', 'Số phòng', 'Chưa mở', 'Đang mở/thi', 'Đã kết thúc', ''], rows, [1, 2, 3, 4]);
+  tbl.querySelectorAll && tbl.querySelectorAll('tbody tr').forEach((tr, i) => {
+    tr.onclick = () => {
+      OPEN_SERIES = OPEN_SERIES === list[i].key ? null : list[i].key;
+      /* Chọn sẵn kỳ thi này trong form "Tạo phòng thi" */
+      if (IS_ADMIN && OPEN_SERIES && OPEN_SERIES !== 'none') $('ex-series').value = OPEN_SERIES;
+      renderExams();
+    };
+  });
+  $('exams-table').replaceChildren(tbl);
+  $('exams-title').textContent = IS_ADMIN ? 'Kỳ thi' : 'Kỳ thi được phân công';
+  const g = OPEN_SERIES && groups.get(OPEN_SERIES), box = $('exam-detail');
+  if (!g) { box.classList.add('hidden'); box.replaceChildren(); return; }
+  box.classList.remove('hidden');
+  box.replaceChildren(h('h3', null, 'Chi tiết kỳ thi: ' + g.name), h('div', { class: 'tablewrap' }, roomTable(g.rooms)));
+}
+function roomTable(exams) {
+  if (!exams.length) return h('div', { class: 'muted' }, 'Kỳ thi này chưa có phòng thi nào.');
+  const rows = exams.map(x => {
     const act = h('div', { class: 'act' });
     if (x.status === 'DRAFT') act.append(btn('Mở phòng', () => examCmd('EXAM_OPEN', x)));
     if (x.status === 'OPEN') act.append(btn('Bắt đầu thi', () => { if (confirm('Bắt đầu thi phòng ' + x.roomCode + ' ngay bây giờ?')) examCmd('EXAM_START', x); }, 'primary'));
@@ -555,11 +682,10 @@ function renderExams() {
     }
     if (x.status !== 'DRAFT') act.append(btn('Theo dõi', () => watch(x)));
     act.append(btn('Bảng điểm', () => { R.wantExam = x.examId; send('RESULTS_GET', { examId: x.examId }); }));
-    return row([x.seriesName || '', x.name, h('b', null, x.roomCode), badge(EXAM_STATUS, x.status), x.durationMinutes, x.questionCount,
+    return row([x.name, h('b', null, x.roomCode), badge(EXAM_STATUS, x.status), x.durationMinutes, x.questionCount,
       x.endsAt ? fmtDT(x.endsAt) : '', act], M.examId === x.examId ? 'sel' : '');
   });
-  $('exams-table').replaceChildren(table(['Kỳ thi', 'Phòng', 'Mã phòng', 'Trạng thái', 'Phút', 'Số câu', 'Kết thúc lúc', ''], rows, [4, 5]));
-  $('exams-title').textContent = IS_ADMIN ? 'Phòng thi' : 'Phòng thi được phân công';
+  return table(['Phòng', 'Mã phòng', 'Trạng thái', 'Phút', 'Số câu', 'Kết thúc lúc', ''], rows, [3, 4]);
 }
 const btn = (text, fn, cls) => h('button', { class: 'sm ' + (cls || ''), onclick: fn }, text);
 function examCmd(type, x) { send(type, { examId: x.examId }); }
@@ -568,6 +694,7 @@ function onExamUpdated(u) {
   toast('Phòng thi #' + u.examId + ': ' + (EXAM_STATUS[u.status] || [u.status])[0] + (u.endsAt ? ', kết thúc lúc ' + fmtTime(u.endsAt) : ''));
   if (u.examId === M.examId) { M.status = u.status; M.endsAt = u.endsAt; renderMonitorHead(); }
   send('EXAM_LIST');
+  if (IS_ADMIN) send('SERIES_LIST');
 }
 function fillSeriesSelect() {
   const sel = $('ex-series'), cur = sel.value;
@@ -581,6 +708,10 @@ function fillTopics() {
   sel.replaceChildren(h('option', { value: '' }, 'Tất cả môn'), ...named.map(t => h('option', { value: t.topic }, t.topic)));
   sel.value = named.some(t => t.topic === cur) ? cur : '';
   $('topic-names').replaceChildren(...named.map(t => h('option', { value: t.topic })));
+  const qf = $('qf-topic'), qcur = qf.value;
+  qf.replaceChildren(h('option', { value: '' }, 'Tất cả chủ đề'), ...named.map(t => h('option', { value: t.topic }, t.topic)));
+  if (named.some(t => t.topic === qcur)) qf.value = qcur;
+  else if (qcur) { qf.value = ''; loadQuestions(); }      // chủ đề đang lọc không còn câu nào
   showAvailable();
 }
 function showAvailable() {
@@ -590,17 +721,54 @@ function showAvailable() {
   $('ex-avail').textContent = 'Ngân hàng đang có: ' + sum('easy') + ' dễ · ' + sum('medium') + ' trung bình · ' + sum('hard') + ' khó';
 }
 const LEVEL_INPUTS = ['ex-easy', 'ex-medium', 'ex-hard'];
-function sumLevels() {
-  if (LEVEL_INPUTS.some(id => $(id).value !== '')) $('ex-cnt').value = LEVEL_INPUTS.reduce((a, id) => a + (+$(id).value || 0), 0);
+const PCT_INPUTS = LEVEL_INPUTS.map(id => id + '-p'), DEFAULT_PCT = [30, 30, 40];
+function resetPct() { PCT_INPUTS.forEach((id, i) => $(id).value = DEFAULT_PCT[i]); }
+/* Nhập số câu từng mức -> % = số câu / tổng "Số câu" (tổng chỉ tự điền khi đang trống);
+   xóa hết số câu -> % về mặc định 30/30/40 */
+/* Giới hạn ô ids[i] không vượt quá cap - tổng các ô còn lại */
+function clampInput(ids, i, cap) {
+  const others = ids.reduce((a, id, j) => j === i ? a : a + (+$(id).value || 0), 0);
+  const el = $(ids[i]), max = Math.max(0, cap - others);
+  if (el.value !== '' && +el.value > max) el.value = max;
+  if (el.value !== '' && +el.value < 0) el.value = 0;
+}
+function sumLevels(e) {
+  if (LEVEL_INPUTS.every(id => $(id).value === '')) { resetPct(); return; }
+  const total = +$('ex-cnt').value;
+  if (!(total > 0)) $('ex-cnt').value = LEVEL_INPUTS.reduce((a, id) => a + (+$(id).value || 0), 0);
+  else if (e && LEVEL_INPUTS.includes(e.target.id)) clampInput(LEVEL_INPUTS, LEVEL_INPUTS.indexOf(e.target.id), total);
+  const n = +$('ex-cnt').value;
+  if (n > 0) LEVEL_INPUTS.forEach((id, i) => $(PCT_INPUTS[i]).value = Math.round((+$(id).value || 0) * 1000 / n) / 10);
+}
+/* Chia total câu theo tỉ lệ % (phương pháp phần dư lớn nhất) */
+function splitByPct(n, pcts) {
+  const sum = pcts.reduce((a, b) => a + b, 0);
+  if (sum <= 0) return null;
+  const raw = pcts.map(p => n * p / sum), out = raw.map(Math.floor);
+  let rest = n - out.reduce((a, b) => a + b, 0);
+  raw.map((r, i) => [r - out[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (rest-- > 0) out[i]++; });
+  return out;
+}
+function applyPct() {
+  const p = PCT_INPUTS.map(id => Math.max(0, +$(id).value || 0)), sumP = p.reduce((a, b) => a + b, 0);
+  /* tổng % < 100 thì chỉ chia phần tương ứng của "Số câu" */
+  const out = splitByPct(Math.round((+$('ex-cnt').value || 0) * Math.min(sumP, 100) / 100), p) || [0, 0, 0];
+  LEVEL_INPUTS.forEach((id, i) => $(id).value = out[i]);
 }
 LEVEL_INPUTS.forEach(id => $(id).oninput = sumLevels);
-$('ex-topic').onchange = showAvailable;
-$('ex-split').onclick = () => {
-  const n = +$('ex-cnt').value || 0, base = Math.floor(n / 3), rest = n % 3;
-  $('ex-easy').value = base + (rest > 1 ? 1 : 0);
-  $('ex-medium').value = base + (rest > 0 ? 1 : 0);
-  $('ex-hard').value = base;
+/* Đổi "Số câu": nếu tổng ba mức đang vượt thì chia lại theo tỉ lệ hiện có, rồi cập nhật % */
+$('ex-cnt').oninput = () => {
+  if (LEVEL_INPUTS.every(id => $(id).value === '')) return;
+  const n = +$('ex-cnt').value || 0, c = LEVEL_INPUTS.map(id => +$(id).value || 0);
+  if (c.reduce((a, b) => a + b, 0) > n) {
+    const out = splitByPct(n, c);
+    if (out) LEVEL_INPUTS.forEach((id, i) => $(id).value = out[i]);
+  }
+  sumLevels();
 };
+/* Sửa % (tổng không vượt 100) -> chia tổng số câu theo % mới */
+PCT_INPUTS.forEach((id, i) => $(id).oninput = () => { clampInput(PCT_INPUTS, i, 100); applyPct(); });
+$('ex-topic').onchange = showAvailable;
 $('series-form').onsubmit = e => {
   e.preventDefault();
   if (send('SERIES_CREATE', { name: $('series-name').value.trim() })) $('series-name').value = '';
@@ -609,6 +777,10 @@ const levelCount = id => $(id).value === '' ? null : +$(id).value;
 $('exam-form').onsubmit = e => {
   e.preventDefault();
   if (!$('ex-series').value) { toast('Hãy tạo kỳ thi trước', true); return; }
+  if (LEVEL_INPUTS.some(id => $(id).value !== '')) {
+    const sum = LEVEL_INPUTS.reduce((a, id) => a + (+$(id).value || 0), 0);
+    if (sum !== +$('ex-cnt').value) { toast('Tổng số câu Dễ + Trung bình + Khó (' + sum + ') phải bằng Số câu (' + $('ex-cnt').value + ')', true); return; }
+  }
   const shuffle = $('ex-shuffle').checked;
   const ok = send('EXAM_CREATE', {
     name: $('ex-name').value.trim(), roomCode: $('ex-code').value.trim().toUpperCase(),
@@ -621,8 +793,32 @@ $('exam-form').onsubmit = e => {
 };
 
 /* ---------------- Tài khoản ---------------- */
+const PROCTOR_SEL = new Set(), STUDENT_SEL = new Set();
 function renderProctors() {
-  $('proctors-table').replaceChildren(table(['Tên đăng nhập', 'Họ tên'], S.proctors.map(p => row([p.username, p.fullName]))));
+  $('proctors-table').replaceChildren(selectTable(['Tên đăng nhập', 'Họ tên'], S.proctors, p => p.proctorId,
+    p => [p.username, p.fullName], PROCTOR_SEL, sel => setDelButton('proctors-del', sel)));
+}
+$('proctors-del').onclick = () => {
+  const names = S.proctors.filter(p => PROCTOR_SEL.has(p.proctorId)).map(p => p.username);
+  if (!names.length || !confirm('Xóa ' + names.length + ' giám thị: ' + names.slice(0, 10).join(', ') + (names.length > 10 ? '…' : '')
+      + '?\nGiám thị sẽ bị gỡ khỏi các phòng được phân công và bị đăng xuất nếu đang đăng nhập.')) return;
+  send('PROCTOR_DELETE', { proctorIds: [...PROCTOR_SEL] });
+};
+$('students-del').onclick = () => {
+  const codes = [...STUDENT_SEL];
+  if (!codes.length || !confirm('Xóa ' + codes.length + ' thí sinh: ' + codes.slice(0, 10).join(', ') + (codes.length > 10 ? '…' : '')
+      + '?\nThí sinh đã có bài làm sẽ được giữ lại để không mất kết quả thi.')) return;
+  send('STUDENT_DELETE', { studentCodes: codes });
+};
+function onAccountDeleted(d) {
+  const who = d.kind === 'PROCTOR' ? 'giám thị' : 'thí sinh';
+  let msg = 'Đã xóa ' + d.deleted.length + ' ' + who;
+  if (d.skipped && d.skipped.length) msg += '. Giữ lại ' + d.skipped.length + ' thí sinh đã có bài làm: '
+    + d.skipped.slice(0, 10).join(', ') + (d.skipped.length > 10 ? '…' : '');
+  toast(msg, !!(d.skipped && d.skipped.length));
+  if (d.kind === 'PROCTOR') { PROCTOR_SEL.clear(); send('PROCTOR_LIST'); }
+  else { STUDENT_SEL.clear(); loadStudents(); }
+  if (assignCurrent && $('as-room').value) send('ROOM_ASSIGN_GET', { examId: +$('as-room').value });
 }
 $('proctor-form').onsubmit = e => {
   e.preventDefault();
@@ -638,12 +834,20 @@ $('student-form').onsubmit = e => {
     $('st-code').value = ''; $('st-name').value = ''; $('st-pass').value = '';
   }
 };
-function loadStudents() { send('STUDENT_LIST', { keyword: $('sf-key').value.trim() || null, className: $('sf-class').value.trim() || null }); }
+function loadStudents() { send('STUDENT_LIST', { keyword: $('sf-key').value.trim() || null, className: $('sf-class').value || null }); }
 $('student-filter').onsubmit = e => { e.preventDefault(); loadStudents(); };
+$('sf-class').onchange = loadStudents;
+function fillClassFilter(classes) {
+  const sel = $('sf-class'), cur = sel.value;
+  sel.replaceChildren(h('option', { value: '' }, 'Tất cả lớp'), ...classes.map(c => h('option', { value: c }, c)));
+  sel.value = classes.includes(cur) ? cur : '';
+}
 function renderStudents(r) {
   const items = r.items || [];
+  if (r.classes) fillClassFilter(r.classes);
   $('students-count').textContent = 'Tìm thấy ' + r.total + ' thí sinh' + (r.total > items.length ? ' (hiển thị ' + items.length + ' đầu tiên)' : '');
-  $('students-table').replaceChildren(table(['Mã SV', 'Họ tên', 'Lớp'], items.map(s => row([s.studentCode, s.fullName, s.className || '']))));
+  $('students-table').replaceChildren(selectTable(['Mã SV', 'Họ tên', 'Lớp'], items, s => s.studentCode,
+    s => [s.studentCode, s.fullName, s.className || ''], STUDENT_SEL, sel => setDelButton('students-del', sel)));
 }
 $('st-import').onchange = async e => {
   const r = await uploadFile(e.target, 'students', false);
@@ -675,31 +879,76 @@ $('as-save-proctors').onclick = () => {
   const ids = [...document.querySelectorAll('#as-proctors input:checked')].map(i => +i.value);
   send('ROOM_ASSIGN_SET', { examId: +$('as-room').value, proctorIds: ids });
 };
-$('as-add').onclick = () => {
-  const codes = $('as-codes').value.split(/[\s,;]+/).map(s => s.trim().toUpperCase()).filter(Boolean);
-  const cls = $('as-class').value.trim();
-  const replace = $('as-replace').checked;
-  if (!codes.length && !cls && !replace) { toast('Nhập mã sinh viên hoặc tên lớp', true); return; }
-  if (replace && !confirm('Thay thế TOÀN BỘ danh sách thí sinh của phòng này?')) return;
-  const req = { examId: +$('as-room').value, replaceStudents: replace };
-  if (codes.length) req.studentCodes = codes;
-  if (cls) req.className = cls;
-  if (send('ROOM_ASSIGN_SET', req)) { $('as-codes').value = ''; $('as-class').value = ''; $('as-replace').checked = false; }
+/* File danh sách: server tìm các mã SV có trong file (bảng nào, cột nào cũng được) rồi thêm vào phòng */
+$('as-file').onchange = async e => {
+  const examId = +$('as-room').value;
+  if (!examId) { e.target.value = ''; toast('Chọn phòng thi trước', true); return; }
+  const r = await uploadFile(e.target, 'roster', false, undefined, '&examId=' + examId);
+  if (!r) return;
+  const errs = r.errors || [];
+  toast('Đã thêm ' + r.count + ' thí sinh vào phòng' + (errs.length ? ', ' + r.errorCount + ' mã không có tài khoản' : '')
+    + (r.note && !errs.length ? '. ' + r.note : ''), errs.length > 0);
+  if (r.note && (errs.length || r.note.includes('phòng khác'))) alert('Đã thêm ' + r.count + ' thí sinh vào phòng.\n' + r.note.split('; ').map(x => '• ' + x).join('\n'));
+  if (errs.length) alert('Các mã sau trong file không có tài khoản thí sinh (cần tạo ở tab Tài khoản trước):\n'
+    + errs.slice(0, 30).map(x => '• ' + x.message.replace('Không có tài khoản thí sinh mã ', '')).join('\n')
+    + (r.errorCount > 30 ? '\n... (+' + (r.errorCount - 30) + ')' : ''));
+  send('ROOM_ASSIGN_GET', { examId });
 };
 
 /* ---------------- Câu hỏi ---------------- */
-function loadQuestions() { send('QUESTION_LIST', { keyword: $('qf-key').value.trim() || null, topic: $('qf-topic').value.trim() || null, page: 1, pageSize: 500 }); }
+function loadQuestions() { send('QUESTION_LIST', { keyword: $('qf-key').value.trim() || null, topic: $('qf-topic').value || null, page: 1, pageSize: 500 }); }
 $('q-filter').onsubmit = e => { e.preventDefault(); loadQuestions(); };
+$('qf-topic').onchange = loadQuestions;
+const Q_SEL = new Set();
+let qShown = [];
+function syncQuestionSel() {
+  const all = $('q-all');
+  all.checked = qShown.length > 0 && Q_SEL.size === qShown.length;
+  all.indeterminate = Q_SEL.size > 0 && Q_SEL.size < qShown.length;
+  all.disabled = !qShown.length;
+  document.querySelectorAll('#q-list .q').forEach(el => el.classList.toggle('picked', Q_SEL.has(+el.dataset.id)));
+  setDelButton('q-del', Q_SEL);
+}
 function renderQuestions(r) {
   const items = r.items || [];
+  qShown = items.map(q => q.questionId);
+  for (const id of [...Q_SEL]) if (!qShown.includes(id)) Q_SEL.delete(id);   // câu không còn hiển thị thì bỏ chọn
   $('q-count').textContent = 'Tổng ' + r.total + ' câu' + (r.total > items.length ? ' (hiển thị ' + items.length + ' đầu tiên)' : '');
-  $('q-list').replaceChildren(...items.map(q => h('div', { class: 'q' },
-    h('div', { class: 'head' },
-      h('div', null, h('span', { class: 'muted' }, '#' + q.questionId + (q.topic ? ' · ' + q.topic : '') + ' · ' + ['Dễ', 'Trung bình', 'Khó'][q.level - 1]), h('div', { class: 'content' }, q.content)),
-      h('div', { class: 'act', style: 'display:flex;gap:.3rem;align-items:flex-start' },
-        btn('Sửa', () => openQuestionDialog(q)),
-        btn('Xóa', () => { if (confirm('Xóa câu hỏi #' + q.questionId + '?')) send('QUESTION_DELETE', { questionId: q.questionId }); }, 'danger'))),
-    q.options.map((o, i) => h('div', { class: 'opt' + (o.correct ? ' correct' : '') }, String.fromCharCode(65 + i) + '. ' + o.content + (o.correct ? '  ✓' : ''))))));
+  $('q-list').replaceChildren(...items.map(q => {
+    const cb = h('input', { type: 'checkbox', class: 'pick', checked: Q_SEL.has(q.questionId), title: 'Chọn câu này' });
+    cb.onchange = () => { cb.checked ? Q_SEL.add(q.questionId) : Q_SEL.delete(q.questionId); syncQuestionSel(); };
+    return h('div', { class: 'q', 'data-id': q.questionId },
+      h('div', { class: 'head' }, cb,
+        h('div', { class: 'body' }, h('span', { class: 'muted' }, '#' + q.questionId + (q.topic ? ' · ' + q.topic : '') + ' · ' + ['Dễ', 'Trung bình', 'Khó'][q.level - 1]), h('div', { class: 'content' }, q.content)),
+        h('div', { class: 'act', style: 'display:flex;gap:.3rem;align-items:flex-start' }, btn('Sửa', () => openQuestionDialog(q)))),
+      q.options.map((o, i) => h('div', { class: 'opt' + (o.correct ? ' correct' : '') }, String.fromCharCode(65 + i) + '. ' + o.content + (o.correct ? '  ✓' : ''))));
+  }));
+  syncQuestionSel();
+}
+$('q-all').onchange = e => {
+  if (e.target.checked) qShown.forEach(id => Q_SEL.add(id)); else Q_SEL.clear();
+  document.querySelectorAll('#q-list .q .pick').forEach(cb => cb.checked = e.target.checked);
+  syncQuestionSel();
+};
+$('q-del').onclick = () => {
+  const ids = [...Q_SEL];
+  if (!ids.length || !confirm('Xóa ' + ids.length + ' câu hỏi đã chọn?\nCâu thuộc phòng thi đang mở hoặc đang thi sẽ được giữ lại.')) return;
+  send('QUESTION_DELETE_MANY', { questionIds: ids });
+};
+$('q-dedup').onclick = () => {
+  if (!confirm('Tìm và xóa các câu hỏi trùng nhau (cùng nội dung, phương án và đáp án đúng)?\nMỗi nhóm trùng giữ lại bản cũ nhất.')) return;
+  send('QUESTION_DEDUP', {}, (type, d) => {
+    if (type !== 'QUESTIONS_DELETED') { toast(d && d.message || 'Không dọn được câu trùng', true); return; }
+    if (!d.deleted && !(d.skipped || []).length) { toast('Không có câu hỏi nào bị trùng'); return; }
+    onQuestionsDeleted(d);
+  });
+};
+function onQuestionsDeleted(d) {
+  const skipped = d.skipped || [];
+  toast('Đã xóa ' + d.deleted + ' câu hỏi' + (skipped.length ? '. Giữ lại ' + skipped.length + ' câu đang dùng trong phòng thi đang mở/đang thi: #'
+    + skipped.slice(0, 15).join(', #') + (skipped.length > 15 ? '…' : '') : ''), skipped.length > 0);
+  Q_SEL.clear(); skipped.forEach(id => Q_SEL.add(id));      // câu không xóa được vẫn được chọn để dễ thấy
+  loadQuestions(); send('TOPIC_LIST');
 }
 $('q-import').onchange = async e => {
   const input = e.target, file = input.files[0];
@@ -707,8 +956,9 @@ $('q-import').onchange = async e => {
   let r = await uploadFile(input, 'questions', true, file);
   if (r && r.preview) {
     const bad = r.errorCount ? '\n\n' + r.errorCount + ' đoạn không nhận dạng được (sẽ bỏ qua):\n' + errorLines(r.errors) : '';
-    if (!r.count) { alert('Không nhận dạng được câu hỏi nào.' + bad); return; }
-    if (!confirm('Nhận dạng được ' + r.count + ' câu hỏi từ file ' + r.kind + '.' + bad + '\n\nNhập các câu này vào ngân hàng?')) return;
+    const dup = r.duplicates ? '\n' + r.duplicates + ' câu đã có trong ngân hàng hoặc lặp trong file (sẽ bỏ qua).' : '';
+    if (!r.count) { alert((r.duplicates ? 'Tất cả câu hỏi trong file đều đã có trong ngân hàng, không có câu mới.' : 'Không nhận dạng được câu hỏi nào.') + bad); return; }
+    if (!confirm('Có ' + r.count + ' câu hỏi mới từ file ' + r.kind + '.' + dup + bad + '\n\nNhập các câu này vào ngân hàng?')) return;
     r = await uploadFile(input, 'questions', false, file);
   }
   if (r) { importReport('Nhập câu hỏi', r, 'câu hỏi'); loadQuestions(); send('TOPIC_LIST'); }
@@ -832,15 +1082,8 @@ $('res-export').onclick = () => {
 document.title = (IS_ADMIN ? 'Quản trị' : 'Giám thị') + ' – Thi trắc nghiệm';
 $('login-title').textContent = IS_ADMIN ? 'Quản trị hệ thống thi' : 'Giám thị phòng thi';
 $('login-sub').textContent = 'Đăng nhập bằng tài khoản ' + (IS_ADMIN ? 'quản trị' : 'giám thị');
-$('username').placeholder = IS_ADMIN ? 'admin' : 'giamthi1';
-(function () {
-  const other = IS_ADMIN ? 'proctor' : 'admin';
-  const host = location.hostname;
-  const a = /^(admin|proctor)\./i.test(host)
-    ? location.protocol + '//' + host.replace(/^(admin|proctor)\./i, other + '.') + (location.port ? ':' + location.port : '') + '/'
-    : '/' + other;
-  $('switch-role').append(IS_ADMIN ? 'Bạn là giám thị? ' : 'Bạn là quản trị viên? ', h('a', { href: a }, IS_ADMIN ? 'Đăng nhập giám thị' : 'Đăng nhập quản trị'));
-})();
+/* Đã đăng nhập trong tab này (F5): ẩn màn hình đăng nhập và vào lại bằng mã phiên */
+if (getResumeToken()) { $('screen-login').style.visibility = 'hidden'; connect(); }
 </script>
 </body>
 </html>

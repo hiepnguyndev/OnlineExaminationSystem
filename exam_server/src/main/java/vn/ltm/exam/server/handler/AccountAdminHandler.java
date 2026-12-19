@@ -4,6 +4,7 @@ import vn.ltm.exam.common.dto.Dtos.AccountSaved;
 import vn.ltm.exam.common.dto.Dtos.CsvImportRequest;
 import vn.ltm.exam.common.dto.Dtos.ExamIdRequest;
 import vn.ltm.exam.common.dto.Dtos.ProctorCreateRequest;
+import vn.ltm.exam.common.dto.Dtos.ProctorDeleteRequest;
 import vn.ltm.exam.common.dto.Dtos.ProctorDto;
 import vn.ltm.exam.common.dto.Dtos.ProctorListResult;
 import vn.ltm.exam.common.dto.Dtos.RoomAssignRequest;
@@ -11,6 +12,7 @@ import vn.ltm.exam.common.dto.Dtos.SeriesCreateRequest;
 import vn.ltm.exam.common.dto.Dtos.SeriesListResult;
 import vn.ltm.exam.common.dto.Dtos.SeriesSaved;
 import vn.ltm.exam.common.dto.Dtos.StudentCreateRequest;
+import vn.ltm.exam.common.dto.Dtos.StudentDeleteRequest;
 import vn.ltm.exam.common.dto.Dtos.StudentListRequest;
 import vn.ltm.exam.common.protocol.ErrorCode;
 import vn.ltm.exam.common.protocol.Message;
@@ -45,6 +47,12 @@ public class AccountAdminHandler {
         router.register(MessageType.STUDENT_CREATE, Access.ADMIN, this::studentCreate);
         router.register(MessageType.STUDENT_LIST, Access.ADMIN, this::studentList);
         router.register(MessageType.STUDENT_IMPORT_CSV, Access.ADMIN, this::studentImport);
+        router.register(MessageType.PROCTOR_DELETE, Access.ADMIN, (client, msg) ->
+                client.send(MessageType.ACCOUNT_DELETED, msg.getReqId(), accounts.deleteProctors(
+                        msg.dataAs(ProctorDeleteRequest.class).proctorIds(), client.session().username())));
+        router.register(MessageType.STUDENT_DELETE, Access.ADMIN, (client, msg) ->
+                client.send(MessageType.ACCOUNT_DELETED, msg.getReqId(), accounts.deleteStudents(
+                        msg.dataAs(StudentDeleteRequest.class).studentCodes(), client.session().username())));
         router.register(MessageType.ROOM_ASSIGN_SET, Access.ADMIN, this::assignSet);
         router.register(MessageType.ROOM_ASSIGN_GET, Access.ADMIN, this::assignGet);
     }

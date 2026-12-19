@@ -309,7 +309,7 @@ public class ExamRoom {
             if (status == ExamStatus.RUNNING && st.status == AttemptStatus.WAITING) beginAttempt(st, now);
 
             client.send(MessageType.JOIN_OK, reqId, new JoinOk(examId, name, status,
-                    durationMinutes, questionCount, st.status));
+                    durationMinutes, questionCount, st.status, roomCode));
             if (status == ExamStatus.RUNNING) {
                 client.send(MessageType.EXAM_STARTED, null, paperFor(st));
             }

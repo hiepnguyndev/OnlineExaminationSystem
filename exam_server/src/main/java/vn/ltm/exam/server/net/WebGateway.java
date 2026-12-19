@@ -159,8 +159,11 @@ public class WebGateway {
             return;
         }
         try {
+            String exam = http.queryParam("examId");
             reply(http, 200, imports.handle(token, http.queryParam("kind"), http.queryParam("name"), data,
-                    "true".equals(http.queryParam("preview"))));
+                    "true".equals(http.queryParam("preview")), exam == null || exam.isBlank() ? null : Long.valueOf(exam)));
+        } catch (NumberFormatException e) {
+            reply(http, 400, Map.of("message", "Mã phòng thi không hợp lệ"));
         } catch (ApiException e) {
             reply(http, 400, Map.of("message", e.getMessage()));
         }

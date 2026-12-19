@@ -127,6 +127,63 @@ public class UserDao {
         }
     }
 
+    /** Xóa giám thị (gỡ khỏi các phòng được phân công trước). @return tên đăng nhập đã xóa */
+    public List<String> deleteProctors(Collection<Long> ids) {
+        return db.inTransaction(c -> {
+            List<String> deleted = new ArrayList<>();
+            try (PreparedStatement find = c.prepareStatement("SELECT username FROM proctors WHERE id = ?");
+                 PreparedStatement unassign = c.prepareStatement("DELETE FROM room_proctors WHERE proctor_id = ?");
+                 PreparedStatement del = c.prepareStatement("DELETE FROM proctors WHERE id = ?")) {
+                for (long id : ids) {
+                    find.setLong(1, id);
+                    String username;
+                    try (ResultSet rs = find.executeQuery()) {
+                        if (!rs.next()) continue;
+                        username = rs.getString(1);
+                    }
+                    unassign.setLong(1, id);
+                    unassign.executeUpdate();
+                    del.setLong(1, id);
+                    if (del.executeUpdate() > 0) deleted.add(username);
+                }
+            }
+            return deleted;
+        });
+    }
+
+    public record StudentDeleteResult(List<String> deleted, List<String> withAttempts) { }
+
+    /**
+     * Xóa thí sinh theo mã SV (gỡ khỏi các phòng trước). Thí sinh đã có bài làm thì KHÔNG xóa
+     * để giữ kết quả thi; mã không tồn tại thì bỏ qua.
+     */
+    public StudentDeleteResult deleteStudents(Collection<String> codes) {
+        return db.inTransaction(c -> {
+            List<String> deleted = new ArrayList<>();
+            List<String> kept = new ArrayList<>();
+            try (PreparedStatement find = c.prepareStatement(
+                         "SELECT s.id, CASE WHEN EXISTS (SELECT 1 FROM attempts a WHERE a.student_id = s.id) THEN 1 ELSE 0 END "
+                                 + "FROM students s WHERE s.student_code = ?");
+                 PreparedStatement unassign = c.prepareStatement("DELETE FROM room_students WHERE student_id = ?");
+                 PreparedStatement del = c.prepareStatement("DELETE FROM students WHERE id = ?")) {
+                for (String code : codes) {
+                    find.setString(1, code);
+                    long id;
+                    try (ResultSet rs = find.executeQuery()) {
+                        if (!rs.next()) continue;
+                        if (rs.getInt(2) == 1) { kept.add(code); continue; }
+                        id = rs.getLong(1);
+                    }
+                    unassign.setLong(1, id);
+                    unassign.executeUpdate();
+                    del.setLong(1, id);
+                    if (del.executeUpdate() > 0) deleted.add(code);
+                }
+            }
+            return new StudentDeleteResult(deleted, kept);
+        });
+    }
+
     // ------------------------------------------------------------ thí sinh
 
     /**
@@ -206,15 +263,58 @@ public class UserDao {
         }
     }
 
+    /** Các tên lớp khác rỗng đang có, sắp xếp tăng dần. */
+    public List<String> listClassNames() {
+        try (Connection c = db.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT DISTINCT class_name FROM students WHERE class_name IS NOT NULL AND class_name <> '' ORDER BY class_name");
+             ResultSet rs = ps.executeQuery()) {
+            List<String> names = new ArrayList<>();
+            while (rs.next()) names.add(rs.getString(1));
+            return names;
+        } catch (SQLException e) {
+            throw new DataAccessException(e);
+        }
+    }
+
+    /** Các thí sinh có mã trong danh sách (mã không có trong CSDL thì bỏ qua). */
+    public List<StudentRow> findStudents(Collection<String> codes) {
+        List<StudentRow> list = new ArrayList<>();
+        List<String> all = new ArrayList<>(codes);
+        final int chunk = 1000;
+        try (Connection c = db.getConnection()) {
+            for (int from = 0; from < all.size(); from += chunk) {
+                List<String> part = all.subList(from, Math.min(all.size(), from + chunk));
+                String sql = "SELECT " + STUDENT_COLS + " FROM students WHERE student_code IN ("
+                        + String.join(",", java.util.Collections.nCopies(part.size(), "?")) + ")";
+                try (PreparedStatement ps = c.prepareStatement(sql)) {
+                    for (int i = 0; i < part.size(); i++) ps.setString(i + 1, part.get(i));
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) list.add(mapStudent(rs));
+                    }
+                }
+            }
+            return list;
+        } catch (SQLException e) {
+            throw new DataAccessException(e);
+        }
+    }
+
     /** Mã SV -> id, chỉ gồm các mã có trong CSDL. */
     public Map<String, Long> findStudentIds(Collection<String> codes) {
         Map<String, Long> map = new HashMap<>();
-        try (Connection c = db.getConnection();
-             PreparedStatement ps = c.prepareStatement("SELECT id FROM students WHERE student_code = ?")) {
-            for (String code : codes) {
-                ps.setString(1, code);
-                try (ResultSet rs = ps.executeQuery()) {
-                    if (rs.next()) map.put(code, rs.getLong(1));
+        List<String> all = new ArrayList<>(codes);
+        final int chunk = 1000;                      // SQL Server cho tối đa 2100 tham số mỗi câu lệnh
+        try (Connection c = db.getConnection()) {
+            for (int from = 0; from < all.size(); from += chunk) {
+                List<String> part = all.subList(from, Math.min(all.size(), from + chunk));
+                String sql = "SELECT student_code, id FROM students WHERE student_code IN ("
+                        + String.join(",", java.util.Collections.nCopies(part.size(), "?")) + ")";
+                try (PreparedStatement ps = c.prepareStatement(sql)) {
+                    for (int i = 0; i < part.size(); i++) ps.setString(i + 1, part.get(i));
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) map.put(rs.getString(1).toUpperCase(), rs.getLong(2));
+                    }
                 }
             }
             return map;

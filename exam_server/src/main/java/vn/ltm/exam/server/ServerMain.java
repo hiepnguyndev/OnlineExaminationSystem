@@ -92,7 +92,7 @@ public class ServerMain {
         new ExamAdminHandler(ctx, new ExamService(exams, series, logger)).register(router);
         QuestionDao questions = new QuestionDao(db);
         QuestionService questionService = new QuestionService(questions, logger);
-        AccountService accountService = new AccountService(users, assignments, exams, logger);
+        AccountService accountService = new AccountService(users, assignments, exams, logger, sessions);
         new QuestionAdminHandler(questions, questionService).register(router);
         new AccountAdminHandler(accountService, series, logger).register(router);
         ImportService imports = new ImportService(questionService, accountService);

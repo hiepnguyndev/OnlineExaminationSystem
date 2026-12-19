@@ -123,16 +123,14 @@
   </form>
 </section>
 
-<!-- 2. Nhập mã phòng -->
+<!-- 2. Chờ phòng thi được mở (tự vào phòng đã được phân công, không cần nhập mã) -->
 <section id="screen-room" class="center hidden">
-  <form class="card" id="room-form" autocomplete="off">
+  <form class="card" id="room-form" autocomplete="off" style="text-align:center">
     <h1>Xin chào, <span id="who"></span></h1>
-    <div class="muted">Nhập mã phòng thi do giám thị cung cấp.</div>
-    <label for="roomcode">Mã phòng thi</label>
-    <input type="text" id="roomcode" autocapitalize="characters" placeholder="Ví dụ: P101" required>
-    <button class="primary full" id="room-btn" type="submit">Vào phòng thi</button>
+    <div class="spinner"></div>
+    <p id="room-status">Đang tìm phòng thi của bạn…</p>
+    <button class="primary full" id="room-btn" type="submit">Kiểm tra lại</button>
     <button class="full" type="button" id="logout-btn1">Đăng xuất</button>
-    <div class="msg" id="room-msg"></div>
   </form>
 </section>
 
@@ -300,7 +298,7 @@ function doLogin() {
       S.loggedIn = true; S.fullName = data.fullName || data.username; syncClock(data.serverTime);
       banner('');
       $('who').textContent = S.fullName;
-      if (S.roomCode) joinRoom(S.roomCode, true); else show('room');
+      if (S.roomCode) joinRoom(S.roomCode, true); else findRoom();
     } else if (data.code === 'ALREADY_LOGGED_IN' && S.inExam) {
       // phiên cũ trên máy chủ chưa kịp hết hạn (tối đa ~15 giây) – thử lại
       setTimeout(() => { if (S.ws) S.ws.close(); }, 3000);
@@ -321,10 +319,19 @@ $('login-form').onsubmit = e => {
   if (S.ws && S.ws.readyState === 1) doLogin();   // đang kết nối dở thì onopen sẽ đăng nhập
   else if (!S.ws) connect();
 };
+/* Không gửi mã phòng: server tự chọn phòng thí sinh được phân công đang mở/đang thi */
+function findRoom() {
+  clearTimeout(S.roomRetry);
+  $('room-status').textContent = 'Đang tìm phòng thi của bạn…';
+  show('room');
+  joinRoom('', false);
+}
 function joinRoom(code, auto) {
-  send('JOIN_ROOM', { roomCode: code }, (type, data) => {
+  clearTimeout(S.roomRetry);
+  send('JOIN_ROOM', { roomCode: code || null }, (type, data) => {
     $('room-btn').disabled = false;
     if (type === 'JOIN_OK') {
+      code = data.roomCode || code;
       S.roomCode = code; sessionStorage.setItem('roomCode', code);
       S.examName = data.examName;
       $('wait-name').textContent = data.examName;
@@ -333,17 +340,17 @@ function joinRoom(code, auto) {
       // RUNNING: server gửi tiếp EXAM_STARTED ngay sau JOIN_OK
     } else {
       if (S.submitted) return;   // đã nộp bài: không đẩy người dùng ra khỏi màn hình kết quả
-      if (auto) { S.roomCode = ''; sessionStorage.removeItem('roomCode'); }
-      showMsg('room-msg', data.message || 'Không vào được phòng thi');
+      if (auto) { S.roomCode = ''; sessionStorage.removeItem('roomCode'); findRoom(); return; }   // phòng cũ không vào được nữa: tìm lại
+      $('room-status').textContent = data.message || 'Không vào được phòng thi';
       show('room');
+      S.roomRetry = setTimeout(() => { if (S.loggedIn && S.screen === 'room') findRoom(); }, 5000);   // tự kiểm tra lại
     }
   });
 }
 $('room-form').onsubmit = e => {
   e.preventDefault();
-  showMsg('room-msg', '');
   $('room-btn').disabled = true;
-  joinRoom($('roomcode').value.trim().toUpperCase(), false);
+  findRoom();
 };
 function logout() {
   S.intentionalClose = true; S.creds = null; S.roomCode = ''; sessionStorage.removeItem('roomCode');

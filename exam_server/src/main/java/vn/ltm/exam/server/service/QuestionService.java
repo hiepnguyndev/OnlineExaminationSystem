@@ -75,8 +75,32 @@ public class QuestionService {
         logger.log(null, Actor.ADMIN, admin, "QUESTION_DELETE", "id=" + id, null);
     }
 
+    /** Xóa nhiều câu; câu thuộc kỳ thi đang mở/đang thi thì bỏ qua (trả về trong skipped). */
+    public vn.ltm.exam.common.dto.Dtos.QuestionsDeleted deleteMany(List<Long> ids, String admin) {
+        if (ids == null || ids.isEmpty()) throw new ApiException(ErrorCode.BAD_REQUEST, "Chưa chọn câu hỏi nào");
+        int deleted = 0;
+        List<Long> skipped = new ArrayList<>();
+        for (Long id : new java.util.LinkedHashSet<>(ids)) {
+            if (id == null) continue;
+            if (dao.usedInExam(id, "OPEN", "RUNNING")) { skipped.add(id); continue; }
+            if (dao.softDelete(id)) deleted++;
+        }
+        logger.log(null, Actor.ADMIN, admin, "QUESTION_DELETE", deleted + " câu"
+                + (skipped.isEmpty() ? "" : ", bỏ qua " + skipped.size() + " câu đang dùng"), null);
+        return new vn.ltm.exam.common.dto.Dtos.QuestionsDeleted(deleted, skipped);
+    }
+
     /** Nhập CSV: dòng hợp lệ được lưu (trong 1 transaction), dòng lỗi được báo lại kèm số dòng. */
     public CsvImportResult importCsv(String csv, long adminId, String admin) {
+        return importCsv(csv, adminId, admin, false);
+    }
+
+    /**
+     * Câu trùng (cùng nội dung, cùng tập phương án, cùng đáp án đúng; không phân biệt hoa/thường và khoảng trắng)
+     * với câu đã có trong ngân hàng hoặc với câu đứng trước trong cùng file thì bỏ qua, đếm vào duplicates.
+     * @param dryRun true: chỉ đếm, không ghi CSDL (dùng cho bước xem trước)
+     */
+    public CsvImportResult importCsv(String csv, long adminId, String admin, boolean dryRun) {
         if (csv == null || csv.isBlank()) throw new ApiException(ErrorCode.BAD_REQUEST, "File CSV rỗng");
         List<Csv.Row> rows = Csv.parse(csv);
         List<NewQuestion> valid = new ArrayList<>();
@@ -99,9 +123,47 @@ public class QuestionService {
                 errors.add(new ImportError(row.line(), e.getMessage()));
             }
         }
-        int imported = valid.isEmpty() ? 0 : dao.insertAll(valid, adminId);
-        logger.log(null, Actor.ADMIN, admin, "QUESTION_IMPORT", imported + " câu, " + errors.size() + " dòng lỗi", null);
-        return new CsvImportResult(imported, errors);
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        if (!valid.isEmpty()) for (QuestionDao.StoredQuestion s : dao.allActive()) seen.add(signature(s.content(), s.options(), s.correctIndex()));
+        List<NewQuestion> fresh = new ArrayList<>();
+        for (NewQuestion q : valid) {
+            if (seen.add(signature(q.content(), q.options(), q.correctIndex()))) fresh.add(q);
+        }
+        int duplicates = valid.size() - fresh.size();
+        if (dryRun) return new CsvImportResult(fresh.size(), errors, duplicates, null);
+        int imported = fresh.isEmpty() ? 0 : dao.insertAll(fresh, adminId);
+        logger.log(null, Actor.ADMIN, admin, "QUESTION_IMPORT", imported + " câu, " + duplicates + " câu trùng, "
+                + errors.size() + " dòng lỗi", null);
+        return new CsvImportResult(imported, errors, duplicates, null);
+    }
+
+    /**
+     * Dọn câu trùng đang có trong ngân hàng: mỗi nhóm trùng giữ câu cũ nhất (id nhỏ nhất), xóa mềm các bản còn lại.
+     * Bản đang thuộc phòng thi đang mở/đang thi thì giữ lại (trả về trong skipped).
+     */
+    public vn.ltm.exam.common.dto.Dtos.QuestionsDeleted removeDuplicates(String admin) {
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        List<Long> extra = new ArrayList<>();
+        for (QuestionDao.StoredQuestion s : dao.allActive()) {
+            if (!seen.add(signature(s.content(), s.options(), s.correctIndex()))) extra.add(s.id());
+        }
+        if (extra.isEmpty()) return new vn.ltm.exam.common.dto.Dtos.QuestionsDeleted(0, List.of());
+        return deleteMany(extra, admin);
+    }
+
+    /** Khóa so trùng: nội dung + các phương án (không phụ thuộc thứ tự) + nội dung đáp án đúng. */
+    static String signature(String content, List<String> options, int correctIndex) {
+        List<String> opts = new ArrayList<>();
+        for (String o : options) opts.add(norm(o));
+        String correct = correctIndex >= 0 && correctIndex < opts.size() ? opts.get(correctIndex) : "";
+        java.util.Collections.sort(opts);
+        return norm(content) + "\u0001" + String.join("\u0002", opts) + "\u0001" + correct;
+    }
+
+    private static String norm(String s) {
+        if (s == null) return "";
+        return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFC)
+                .replaceAll("\\s+", " ").trim().toLowerCase(java.util.Locale.ROOT);
     }
 
     private NewQuestion parseRow(Csv.Row row) {

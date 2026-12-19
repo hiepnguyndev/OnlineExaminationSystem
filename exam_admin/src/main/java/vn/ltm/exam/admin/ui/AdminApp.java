@@ -125,7 +125,6 @@ public class AdminApp extends Application implements AdminListener {
             port.setText(String.valueOf(c.port()));
         });
         TextField user = new TextField();
-        user.setPromptText("admin / giamthi1");
         PasswordField pass = new PasswordField();
         GridPane g = new GridPane();
         g.setHgap(10);
@@ -292,7 +291,8 @@ public class AdminApp extends Application implements AdminListener {
 
     @Override public void onImportResult(CsvImportResult r) {
         Platform.runLater(() -> {
-            StringBuilder sb = new StringBuilder("Đã nhập " + r.imported() + " câu hỏi.");
+            StringBuilder sb = new StringBuilder("Đã nhập " + r.imported() + " câu hỏi."
+                    + (r.duplicates() > 0 ? " Bỏ qua " + r.duplicates() + " câu trùng." : ""));
             if (!r.errors().isEmpty()) {
                 sb.append("\n\n").append(r.errors().size()).append(" dòng bị bỏ qua:");
                 int shown = 0;
@@ -358,7 +358,8 @@ public class AdminApp extends Application implements AdminListener {
 
     @Override public void onStudentImport(CsvImportResult r) {
         Platform.runLater(() -> {
-            StringBuilder sb = new StringBuilder("Đã nhập/cập nhật " + r.imported() + " thí sinh.");
+            StringBuilder sb = new StringBuilder(r.note() != null ? "Nhập thí sinh: " + r.note() + "."
+                    : "Đã nhập/cập nhật " + r.imported() + " thí sinh.");
             if (!r.errors().isEmpty()) {
                 sb.append("\n\n").append(r.errors().size()).append(" dòng bị bỏ qua:");
                 int shown = 0;

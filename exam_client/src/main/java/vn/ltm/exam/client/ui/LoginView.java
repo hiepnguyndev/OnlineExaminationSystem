@@ -15,10 +15,10 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import vn.ltm.exam.common.net.ConnectionConfig;
 
-/** Màn hình đăng nhập của thí sinh: địa chỉ server, mã SV, mật khẩu, mã phòng. */
+/** Màn hình đăng nhập của thí sinh: địa chỉ server, mã SV, mật khẩu (phòng thi được server tự chọn theo phân công). */
 public class LoginView {
 
-    /** Hành động khi bấm "Vào phòng thi". */
+    /** Hành động khi bấm "Vào phòng thi"; roomCode rỗng = server tự chọn phòng được phân công. */
     public interface Submit {
         void login(String host, int port, String studentCode, String password, String roomCode);
     }
@@ -28,7 +28,6 @@ public class LoginView {
     private final TextField port = new TextField();
     private final TextField code = new TextField();
     private final PasswordField password = new PasswordField();
-    private final TextField room = new TextField();
     private final Button enter = new Button("Vào phòng thi");
     private final Label status = new Label();
 
@@ -44,9 +43,7 @@ public class LoginView {
 
         host.setText(cfg.host());
         port.setText(String.valueOf(cfg.port()));
-        code.setPromptText("VD: SV001");
         password.setPromptText("Mật khẩu");
-        room.setPromptText("VD: P101");
 
         GridPane form = new GridPane();
         form.setHgap(10);
@@ -59,8 +56,7 @@ public class LoginView {
         form.addRow(r++, new Label("Máy chủ"), host);
         form.addRow(r++, new Label("Cổng"), port);
         form.addRow(r++, new Label("Mã sinh viên"), code);
-        form.addRow(r++, new Label("Mật khẩu"), password);
-        form.addRow(r, new Label("Mã phòng thi"), room);
+        form.addRow(r, new Label("Mật khẩu"), password);
 
         Label security = new Label(cfg.tls() ? "🔒 Kết nối được mã hóa TLS" : "⚠ Kết nối không mã hóa");
         security.getStyleClass().add(cfg.tls() ? "ok" : "warn");
@@ -76,7 +72,7 @@ public class LoginView {
             }
             setBusy(true, "Đang kết nối...");
             onSubmit.login(host.getText().trim(), Integer.parseInt(port.getText().trim()),
-                    code.getText().trim(), password.getText(), room.getText().trim());
+                    code.getText().trim(), password.getText(), "");
         });
         status.setWrapText(true);
 
@@ -97,7 +93,6 @@ public class LoginView {
         }
         if (code.getText().isBlank()) return "Nhập mã sinh viên";
         if (password.getText().isEmpty()) return "Nhập mật khẩu";
-        if (room.getText().isBlank()) return "Nhập mã phòng thi";
         return null;
     }
 
@@ -121,6 +116,5 @@ public class LoginView {
     // Dùng cho kiểm thử giao diện tự động
     TextField codeField()     { return code; }
     PasswordField passField() { return password; }
-    TextField roomField()     { return room; }
     Button enterButton()      { return enter; }
 }

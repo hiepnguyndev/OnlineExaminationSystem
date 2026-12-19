@@ -288,7 +288,8 @@ public class ExamClientService implements Closeable {
             case JOIN_OK -> {
                 JoinOk info = msg.dataAs(JoinOk.class);
                 if (!reconnecting) {
-                    roomCode = pendingRoom;
+                    // không nhập mã phòng: server tự chọn và trả mã thật (để vào lại đúng phòng khi rớt mạng)
+                    roomCode = info.roomCode() != null ? info.roomCode() : pendingRoom;
                     listeners.forEach(l -> l.onJoined(info));
                 } else if (info.status() == ExamStatus.OPEN) {
                     finishReconnect(0);                   // vẫn đang chờ giám thị bắt đầu

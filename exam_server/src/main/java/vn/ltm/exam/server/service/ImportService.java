@@ -31,7 +31,9 @@ public class ImportService {
     private static final int MAX_REPORTED = 50;
 
     /** Kết quả trả về trình duyệt: preview = true thì chưa ghi gì vào CSDL. */
-    public record Report(boolean preview, String kind, int count, int errorCount, List<ImportError> errors) { }
+    /** duplicates: số mục bỏ qua vì trùng; note: thông tin thêm cho người dùng (có thể null). */
+    public record Report(boolean preview, String kind, int count, int errorCount, List<ImportError> errors,
+                         int duplicates, String note) { }
 
     private record Ticket(long adminId, String admin, long expiresAt) { }
 
@@ -67,15 +69,31 @@ public class ImportService {
      * @param preview true: với Word/PDF/TXT chỉ đếm số câu nhận dạng được; CSV luôn được nhập ngay
      */
     public Report handle(String token, String kind, String fileName, byte[] data, boolean preview) {
+        return handle(token, kind, fileName, data, preview, null);
+    }
+
+    /** kind "roster": thêm thí sinh có mã SV trong file (CSV, DOCX, PDF, TXT) vào phòng examId. */
+    public Report handle(String token, String kind, String fileName, byte[] data, boolean preview, Long examId) {
         Ticket t = token == null ? null : tickets.remove(token);
         if (t == null || t.expiresAt() < System.currentTimeMillis()) {
             throw new ApiException(ErrorCode.FORBIDDEN, "Phiên tải file hết hạn, hãy thử lại");
         }
         if (!busy.tryAcquire()) fail("Đang xử lý một file khác, hãy thử lại sau");
         try {
+            if ("roster".equals(kind)) {
+                if (examId == null) fail("Thiếu phòng thi");
+                String name = fileName == null ? "" : fileName.toLowerCase(Locale.ROOT);
+                String text = fileText(name, data);
+                if (text.isBlank()) fail("Không đọc được chữ trong file (PDF dạng ảnh quét chưa hỗ trợ)");
+                AccountService.RosterImport r = accounts.assignFromText(examId, text, t.admin());
+                List<ImportError> errs = r.notFound().stream()
+                        .map(c -> new ImportError(0, "Không có tài khoản thí sinh mã " + c)).toList();
+                return new Report(false, "ROSTER", r.added(), errs.size(), errs.stream().limit(MAX_REPORTED).toList(),
+                        r.alreadyInRoom() + r.inOtherRoom().size(), rosterNote(r));
+            }
             if ("students".equals(kind)) {
                 CsvImportResult r = accounts.importStudents(utf8(data), t.admin());
-                return report(false, "CSV", r.imported(), r.errors());
+                return report(false, "CSV", r.imported(), r.errors(), r.duplicates(), r.note());
             }
             return importQuestions(t, fileName == null ? "" : fileName.toLowerCase(Locale.ROOT), data, preview);
         } catch (OutOfMemoryError e) {
@@ -109,19 +127,47 @@ public class ImportService {
         if (text.isBlank()) fail("Không đọc được chữ trong file (PDF dạng ảnh quét chưa hỗ trợ)");
         QuestionTextParser.Result parsed = QuestionTextParser.parse(text, null);
         List<ImportError> problems = parsed.errors().stream().map(e -> new ImportError(e.line(), e.message())).toList();
-        if (preview || parsed.questions().isEmpty()) return report(true, kind, parsed.questions().size(), problems);
+        if (parsed.questions().isEmpty()) return report(true, kind, 0, problems, 0, null);
+        if (preview) {
+            CsvImportResult dry = questions.importCsv(parsed.toCsv(), t.adminId(), t.admin(), true);
+            List<ImportError> all = new java.util.ArrayList<>(problems);
+            all.addAll(dry.errors());
+            return report(true, kind, dry.imported(), all, dry.duplicates(), null);
+        }
         return importCsv(t, parsed.toCsv(), problems);
+    }
+
+    private static String fileText(String name, byte[] data) {
+        try {
+            if (name.endsWith(".docx")) return DocxText.extract(data);
+            if (name.endsWith(".pdf")) return pdfText(data);
+            if (name.endsWith(".csv") || name.endsWith(".txt")) return utf8(data);
+        } catch (IOException e) {
+            throw new ApiException(ErrorCode.VALIDATION_FAILED, "Không đọc được file: " + e.getMessage());
+        }
+        throw new ApiException(ErrorCode.VALIDATION_FAILED, "Chỉ nhận file .csv, .docx, .pdf hoặc .txt");
     }
 
     private Report importCsv(Ticket t, String csv, List<ImportError> earlier) {
         CsvImportResult r = questions.importCsv(csv, t.adminId(), t.admin());
         List<ImportError> all = new java.util.ArrayList<>(earlier);
         all.addAll(r.errors());
-        return report(false, "CSV", r.imported(), all);
+        return report(false, "CSV", r.imported(), all, r.duplicates(), r.note());
     }
 
-    private static Report report(boolean preview, String kind, int count, List<ImportError> errors) {
-        return new Report(preview, kind, count, errors.size(), errors.stream().limit(MAX_REPORTED).toList());
+    private static Report report(boolean preview, String kind, int count, List<ImportError> errors, int duplicates, String note) {
+        return new Report(preview, kind, count, errors.size(), errors.stream().limit(MAX_REPORTED).toList(), duplicates, note);
+    }
+
+    private static String rosterNote(AccountService.RosterImport r) {
+        List<String> parts = new java.util.ArrayList<>();
+        if (r.alreadyInRoom() > 0) parts.add(r.alreadyInRoom() + " thí sinh đã có trong phòng này");
+        if (!r.inOtherRoom().isEmpty()) {
+            parts.add(r.inOtherRoom().size() + " thí sinh đã thuộc phòng khác của cùng kỳ thi (không thêm): "
+                    + String.join(", ", r.inOtherRoom().stream().limit(30).toList())
+                    + (r.inOtherRoom().size() > 30 ? " ..." : ""));
+        }
+        return parts.isEmpty() ? null : String.join("; ", parts);
     }
 
     static String utf8(byte[] data) {

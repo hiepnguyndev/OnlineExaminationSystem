@@ -3,6 +3,7 @@ package vn.ltm.exam.server.handler;
 import vn.ltm.exam.common.dto.Dtos.LoginOk;
 import vn.ltm.exam.common.dto.Dtos.LoginRequest;
 import vn.ltm.exam.common.dto.Dtos.Pong;
+import vn.ltm.exam.common.dto.Dtos.ResumeRequest;
 import vn.ltm.exam.common.model.Enums.Role;
 import vn.ltm.exam.common.protocol.ErrorCode;
 import vn.ltm.exam.common.protocol.Message;
@@ -28,6 +29,7 @@ public class AuthHandler {
 
     public void register(MessageRouter router) {
         router.register(MessageType.LOGIN, Access.PUBLIC, this::login);
+        router.register(MessageType.RESUME, Access.PUBLIC, this::resume);
         router.register(MessageType.LOGOUT, Access.ANY_USER, this::logout);
         router.register(MessageType.PING, Access.PUBLIC, this::ping);
     }
@@ -68,11 +70,33 @@ public class AuthHandler {
         }
         client.setSession(session);
         ctx.logger().log(null, actor, username, "LOGIN", null, client.remoteIp());
-        client.send(MessageType.LOGIN_OK, msg.getReqId(),
-                new LoginOk(session.role(), session.username(), session.fullName(), System.currentTimeMillis()));
+        client.send(MessageType.LOGIN_OK, msg.getReqId(), new LoginOk(session.role(), session.username(),
+                session.fullName(), System.currentTimeMillis(), auth.issueResumeToken(session.role(), session.username())));
+    }
+
+    /** Trang web tải lại (F5): vào lại bằng mã phiên nhận lúc đăng nhập, không cần mật khẩu. */
+    private void resume(ClientHandler client, Message msg) {
+        if (client.session() != null) {
+            throw new ApiException(ErrorCode.INVALID_STATE, "Kết nối này đã đăng nhập");
+        }
+        ResumeRequest req = msg.dataAs(ResumeRequest.class);
+        if (req.role() == null || req.role() != client.allowedRole()) {
+            throw new ApiException(ErrorCode.FORBIDDEN, "Cổng này chỉ dành cho " + roleLabel(client.allowedRole()));
+        }
+        Session session = auth.resume(req.role(), req.token(), client);
+        if (!ctx.sessions().tryRegister(session)) {
+            // thường là kết nối của trang cũ chưa kịp đóng: trang web sẽ thử lại sau vài giây
+            throw new ApiException(ErrorCode.ALREADY_LOGGED_IN, "Tài khoản đang đăng nhập ở máy khác");
+        }
+        client.setSession(session);
+        ctx.logger().log(null, Actor.of(session.role()), session.username(), "LOGIN", "vào lại bằng mã phiên", client.remoteIp());
+        client.send(MessageType.LOGIN_OK, msg.getReqId(), new LoginOk(session.role(), session.username(),
+                session.fullName(), System.currentTimeMillis(), req.token()));
     }
 
     private void logout(ClientHandler client, Message msg) {
+        Session s = client.session();
+        if (s != null) auth.revokeResumeTokens(s.role(), s.username());
         client.logout(); // đóng kết nối; ClientHandler tự dọn phiên và ghi log LOGOUT
     }
 

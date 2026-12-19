@@ -190,6 +190,38 @@ public class QuestionDao {
         }
     }
 
+    /** Câu chưa xóa, đủ để so trùng: id, nội dung, các phương án theo thứ tự, vị trí đáp án đúng. */
+    public record StoredQuestion(long id, String content, List<String> options, int correctIndex) { }
+
+    /** Mọi câu chưa xóa, theo id tăng dần (câu cũ trước). */
+    public List<StoredQuestion> allActive() {
+        try (Connection c = db.getConnection()) {
+            Map<Long, String> contents = new LinkedHashMap<>();
+            try (PreparedStatement ps = c.prepareStatement("SELECT id, content FROM questions WHERE is_deleted = 0 ORDER BY id");
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) contents.put(rs.getLong(1), rs.getString(2));
+            }
+            Map<Long, List<String>> opts = new java.util.HashMap<>();
+            Map<Long, Integer> correct = new java.util.HashMap<>();
+            try (PreparedStatement ps = c.prepareStatement(
+                    "SELECT o.question_id, o.content, o.is_correct FROM question_options o JOIN questions q ON q.id = o.question_id "
+                            + "WHERE q.is_deleted = 0 ORDER BY o.question_id, o.position");
+                 ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    List<String> l = opts.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>());
+                    if (rs.getInt(3) == 1) correct.put(rs.getLong(1), l.size());
+                    l.add(rs.getString(2));
+                }
+            }
+            List<StoredQuestion> list = new ArrayList<>(contents.size());
+            contents.forEach((id, content) -> list.add(new StoredQuestion(id, content,
+                    opts.getOrDefault(id, List.of()), correct.getOrDefault(id, -1))));
+            return list;
+        } catch (SQLException e) {
+            throw new DataAccessException(e);
+        }
+    }
+
     // ------------------------------------------------------------------ nội bộ
 
     private long insert(Connection c, NewQuestion q, long adminId, long now) throws SQLException {

@@ -11,6 +11,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /** Phân công: giám thị ↔ phòng thi, thí sinh ↔ phòng thi. */
 public class AssignmentDao {
@@ -26,6 +28,24 @@ public class AssignmentDao {
 
     public boolean isStudentAssigned(long examId, long studentId) {
         return exists("SELECT 1 FROM room_students WHERE exam_id = ? AND student_id = ?", examId, studentId);
+    }
+
+    /**
+     * Mã phòng thí sinh được phân vào và đang mở/đang thi (ưu tiên phòng đang thi, rồi phòng mở sớm nhất).
+     * Rỗng nếu chưa có phòng nào sẵn sàng.
+     */
+    public java.util.Optional<String> activeRoomCodeOf(long studentId) {
+        String sql = "SELECT TOP 1 e.room_code FROM room_students rs JOIN exams e ON e.id = rs.exam_id "
+                + "WHERE rs.student_id = ? AND e.status IN ('OPEN','RUNNING') "
+                + "ORDER BY CASE e.status WHEN 'RUNNING' THEN 0 ELSE 1 END, e.started_at, e.id";
+        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, studentId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? java.util.Optional.of(rs.getString(1)) : java.util.Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException(e);
+        }
     }
 
     public List<ProctorRow> proctorsOf(long examId) {
@@ -112,6 +132,31 @@ public class AssignmentDao {
             }
             return null;
         });
+    }
+
+    /**
+     * Trong các studentIds, ai đã thuộc một phòng KHÁC của cùng kỳ thi (series): studentId -> mã phòng đó.
+     * Phòng không thuộc kỳ thi nào (seriesId null) thì không ràng buộc.
+     */
+    public Map<Long, String> inOtherRoomOfSeries(long examId, Long seriesId, java.util.Collection<Long> studentIds) {
+        Map<Long, String> map = new java.util.HashMap<>();
+        if (seriesId == null || studentIds.isEmpty()) return map;
+        Set<Long> wanted = new java.util.HashSet<>(studentIds);
+        String sql = "SELECT rs.student_id, e.room_code FROM room_students rs JOIN exams e ON e.id = rs.exam_id "
+                + "WHERE e.series_id = ? AND e.id <> ?";
+        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, seriesId);
+            ps.setLong(2, examId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    long sid = rs.getLong(1);
+                    if (wanted.contains(sid)) map.putIfAbsent(sid, rs.getString(2));
+                }
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException(e);
+        }
+        return map;
     }
 
     private boolean exists(String sql, long a, long b) {

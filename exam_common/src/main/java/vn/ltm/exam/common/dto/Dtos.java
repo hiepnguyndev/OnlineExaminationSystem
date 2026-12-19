@@ -17,7 +17,9 @@ public final class Dtos {
 
     // ===== Chung =====
     public record LoginRequest(Role role, String username, String password) { }
-    public record LoginOk(Role role, String username, String fullName, long serverTime) { }
+    /** resumeToken: mã phiên để trang web vào lại sau khi tải lại trang (F5) mà không cần nhập mật khẩu. */
+    public record LoginOk(Role role, String username, String fullName, long serverTime, String resumeToken) { }
+    public record ResumeRequest(Role role, String token) { }
     public record ErrorData(String code, String message) { }
     public record Pong(long serverTime) { }
     public record Kicked(String reason, String message) { }
@@ -25,7 +27,7 @@ public final class Dtos {
     // ===== Thí sinh =====
     public record JoinRoomRequest(String roomCode) { }
     public record JoinOk(long examId, String examName, ExamStatus status,
-                         int durationMinutes, int questionCount, AttemptStatus attemptStatus) { }
+                         int durationMinutes, int questionCount, AttemptStatus attemptStatus, String roomCode) { }
 
     public record OptionDto(long optionId, String content) { }
     public record QuestionDto(long questionId, String content, List<OptionDto> options) { }
@@ -65,11 +67,17 @@ public final class Dtos {
     public record TopicStat(String topic, int easy, int medium, int hard) { }
     public record TopicListResult(List<TopicStat> items) { }
     public record QuestionIdRequest(Long questionId) { }
+    public record QuestionDeleteManyRequest(List<Long> questionIds) { }
+    /** skipped: câu thuộc phòng thi đang mở/đang thi nên không xóa */
+    public record QuestionsDeleted(int deleted, List<Long> skipped) { }
     /** action: CREATED | UPDATED | DELETED */
     public record QuestionSaved(long questionId, String action) { }
     public record CsvImportRequest(String csv) { }
     public record ImportError(int line, String message) { }
-    public record CsvImportResult(int imported, List<ImportError> errors) { }
+    /** duplicates: số dòng bỏ qua vì trùng (với dữ liệu đã có hoặc trong cùng file); note: tóm tắt thêm, có thể null. */
+    public record CsvImportResult(int imported, List<ImportError> errors, int duplicates, String note) {
+        public CsvImportResult(int imported, List<ImportError> errors) { this(imported, errors, 0, null); }
+    }
 
     // ===== Giám thị: kỳ thi =====
     /** Tạo PHÒNG THI thuộc một kỳ thi (seriesId). Mỗi phòng tự rút bộ đề riêng và có giờ bắt đầu riêng. */
@@ -134,7 +142,12 @@ public final class Dtos {
     public record StudentCreateRequest(String studentCode, String fullName, String className, String password) { }
     public record StudentListRequest(String keyword, String className) { }
     public record StudentDto(String studentCode, String fullName, String className) { }
-    public record StudentListResult(int total, List<StudentDto> items) { }
+    /** classes: mọi lớp đang có (không phụ thuộc bộ lọc), dùng cho danh sách lọc theo lớp. */
+    public record StudentListResult(int total, List<StudentDto> items, List<String> classes) { }
+    public record ProctorDeleteRequest(List<Long> proctorIds) { }
+    public record StudentDeleteRequest(List<String> studentCodes) { }
+    /** kind: PROCTOR | STUDENT; skipped: thí sinh đã có bài làm nên không xóa */
+    public record AccountDeleted(String kind, List<String> deleted, List<String> skipped) { }
     /** kind: PROCTOR | STUDENT; action: CREATED | UPDATED */
     public record AccountSaved(String kind, String username, String action) { }
 

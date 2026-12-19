@@ -69,19 +69,24 @@ public class StudentExamHandler {
 
     private void joinRoom(ClientHandler client, Message msg) {
         JoinRoomRequest req = msg.dataAs(JoinRoomRequest.class);
-        if (req.roomCode() == null || req.roomCode().isBlank()) {
-            throw new ApiException(ErrorCode.BAD_REQUEST, "Thiếu mã phòng");
-        }
         Session s = client.session();
-        ExamRoom room = ctx.rooms().findByRoomCode(req.roomCode().trim().toUpperCase())
-                .orElseThrow(() -> new ApiException(ErrorCode.ROOM_NOT_FOUND, "Không tìm thấy phòng " + req.roomCode()));
+        String code = req.roomCode() == null ? "" : req.roomCode().trim().toUpperCase();
+        if (code.isEmpty()) {
+            // Không gửi mã phòng (trang web): tự vào phòng thí sinh được phân công đang mở/đang thi
+            code = ctx.assignments().activeRoomCodeOf(s.userId())
+                    .orElseThrow(() -> new ApiException(ErrorCode.ROOM_NOT_FOUND,
+                            "Chưa có phòng thi nào của bạn được mở. Vui lòng chờ giám thị mở phòng."));
+        }
+        String roomCode = code;
+        ExamRoom room = ctx.rooms().findByRoomCode(roomCode)
+                .orElseThrow(() -> new ApiException(ErrorCode.ROOM_NOT_FOUND, "Không tìm thấy phòng " + roomCode));
         if (s.examId() != null && s.examId() != room.examId()) {
             throw new ApiException(ErrorCode.INVALID_STATE, "Bạn đang ở một phòng thi khác");
         }
         // Thí sinh chỉ vào được phòng thi đã được phân vào
         if (!ctx.assignments().isStudentAssigned(room.examId(), s.userId())) {
             ctx.logger().log(room.examId(), Actor.STUDENT, s.username(), "JOIN_DENIED",
-                    "Không thuộc danh sách phòng " + req.roomCode().trim(), client.remoteIp());
+                    "Không thuộc danh sách phòng " + roomCode, client.remoteIp());
             throw new ApiException(ErrorCode.NOT_ASSIGNED, "Bạn không được phân vào phòng thi này");
         }
         room.join(s, client, msg.getReqId()); // room tự gửi JOIN_OK (+ EXAM_STARTED nếu đang thi)

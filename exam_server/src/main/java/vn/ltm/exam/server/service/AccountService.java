@@ -1,5 +1,6 @@
 package vn.ltm.exam.server.service;
 
+import vn.ltm.exam.common.dto.Dtos.AccountDeleted;
 import vn.ltm.exam.common.dto.Dtos.CsvImportResult;
 import vn.ltm.exam.common.dto.Dtos.ImportError;
 import vn.ltm.exam.common.dto.Dtos.ProctorCreateRequest;
@@ -10,6 +11,7 @@ import vn.ltm.exam.common.dto.Dtos.StudentCreateRequest;
 import vn.ltm.exam.common.dto.Dtos.StudentDto;
 import vn.ltm.exam.common.dto.Dtos.StudentListResult;
 import vn.ltm.exam.common.model.Enums.ExamStatus;
+import vn.ltm.exam.common.model.Enums.Role;
 import vn.ltm.exam.common.protocol.ErrorCode;
 import vn.ltm.exam.common.util.Csv;
 import vn.ltm.exam.server.dao.AssignmentDao;
@@ -26,6 +28,7 @@ import vn.ltm.exam.server.handler.ApiException;
 import vn.ltm.exam.server.log.EventLogger;
 import vn.ltm.exam.server.log.EventLogger.Actor;
 import vn.ltm.exam.server.security.PasswordHasher;
+import vn.ltm.exam.server.session.SessionManager;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -51,12 +54,40 @@ public class AccountService {
     private final AssignmentDao assignments;
     private final ExamDao exams;
     private final EventLogger logger;
+    private final SessionManager sessions;
 
-    public AccountService(UserDao users, AssignmentDao assignments, ExamDao exams, EventLogger logger) {
+    public AccountService(UserDao users, AssignmentDao assignments, ExamDao exams, EventLogger logger,
+                          SessionManager sessions) {
         this.users = users;
         this.assignments = assignments;
         this.exams = exams;
         this.logger = logger;
+        this.sessions = sessions;
+    }
+
+    // ------------------------------------------------------------ xóa tài khoản
+
+    public AccountDeleted deleteProctors(List<Long> ids, String admin) {
+        if (ids == null || ids.isEmpty()) fail("Chưa chọn giám thị nào");
+        List<String> deleted = users.deleteProctors(new LinkedHashSet<>(ids));
+        for (String u : deleted) {
+            sessions.kick(Role.PROCTOR, u, "ACCOUNT_DELETED", "Tài khoản của bạn đã bị quản trị viên xóa.");
+        }
+        logger.log(null, Actor.ADMIN, admin, "PROCTOR_DELETE", String.join(", ", deleted), null);
+        return new AccountDeleted("PROCTOR", deleted, List.of());
+    }
+
+    public AccountDeleted deleteStudents(List<String> codes, String admin) {
+        Set<String> set = new LinkedHashSet<>();
+        if (codes != null) for (String c : codes) { String n = normalizeCode(c); if (!n.isEmpty()) set.add(n); }
+        if (set.isEmpty()) fail("Chưa chọn thí sinh nào");
+        UserDao.StudentDeleteResult r = users.deleteStudents(set);
+        for (String code : r.deleted()) {
+            sessions.kick(Role.STUDENT, code, "ACCOUNT_DELETED", "Tài khoản của bạn đã bị quản trị viên xóa.");
+        }
+        logger.log(null, Actor.ADMIN, admin, "STUDENT_DELETE", r.deleted().size() + " thí sinh"
+                + (r.withAttempts().isEmpty() ? "" : ", giữ lại " + r.withAttempts().size() + " đã có bài làm"), null);
+        return new AccountDeleted("STUDENT", r.deleted(), r.withAttempts());
     }
 
     // ------------------------------------------------------------ giám thị
@@ -103,7 +134,7 @@ public class AccountService {
 
     public StudentListResult listStudents(String keyword, String className) {
         UserDao.StudentPage p = users.listStudents(emptyToNull(trim(keyword)), emptyToNull(trim(className)), 1000);
-        return new StudentListResult(p.total(), p.items().stream().map(AccountService::toDto).toList());
+        return new StudentListResult(p.total(), p.items().stream().map(AccountService::toDto).toList(), users.listClassNames());
     }
 
     /**
@@ -115,6 +146,7 @@ public class AccountService {
         if (csv == null || csv.isBlank()) throw new ApiException(ErrorCode.BAD_REQUEST, "File rỗng");
         List<ImportError> errors = new ArrayList<>();
         Map<String, String[]> rows = new LinkedHashMap<>();      // mã SV -> {tên, lớp, mật khẩu}
+        int dupInFile = 0;
         boolean first = true;
         for (Csv.Row row : Csv.parse(csv)) {
             if (row.isBlank()) continue;
@@ -135,13 +167,32 @@ public class AccountService {
             try {
                 validateStudent(code, name, cls);
                 if (!pass.isEmpty()) requirePassword(pass);
-                if (rows.containsKey(code)) throw new ApiException(ErrorCode.VALIDATION_FAILED, "Mã SV " + code + " bị lặp trong file");
+                String[] prev = rows.get(code);
+                if (prev != null) {
+                    if (prev[0].equals(name) && java.util.Objects.equals(prev[1], cls)
+                            && java.util.Objects.equals(prev[2], pass.isEmpty() ? null : pass)) {
+                        dupInFile++;           // dòng lặp y hệt: bỏ qua
+                        continue;
+                    }
+                    throw new ApiException(ErrorCode.VALIDATION_FAILED, "Mã SV " + code
+                            + " xuất hiện nhiều lần trong file với thông tin khác nhau");
+                }
                 rows.put(code, new String[]{name, cls, pass.isEmpty() ? null : pass});
             } catch (ApiException e) {
                 errors.add(new ImportError(row.line(), e.getMessage()));
             }
         }
-        int imported = 0;
+        int imported = 0, created = 0, updated = 0, unchanged = 0;
+        if (!rows.isEmpty()) {
+            // Thí sinh đã có với cùng họ tên, lớp và không đổi mật khẩu: không cần ghi lại
+            for (StudentRow old : users.findStudents(rows.keySet())) {
+                String[] v = rows.get(old.studentCode().toUpperCase());
+                if (v != null && v[2] == null && v[0].equals(old.fullName()) && java.util.Objects.equals(v[1], old.className())) {
+                    rows.remove(old.studentCode().toUpperCase());
+                    unchanged++;
+                }
+            }
+        }
         if (!rows.isEmpty()) {
             Set<String> existing = users.findStudentIds(rows.keySet()).keySet();
             List<String[]> list = new ArrayList<>();
@@ -153,10 +204,18 @@ public class AccountService {
                 return newStudent(v[0], v[1], v[2], pass);
             }).toList();
             UpsertResult r = users.upsertStudents(students);
-            imported = r.created() + r.updated();
+            created = r.created();
+            updated = r.updated();
+            imported = created + updated;
         }
-        logger.log(null, Actor.ADMIN, admin, "STUDENT_IMPORT", imported + " thí sinh, " + errors.size() + " dòng lỗi", null);
-        return new CsvImportResult(imported, errors);
+        int duplicates = dupInFile + unchanged;
+        List<String> parts = new ArrayList<>();
+        parts.add(created + " thí sinh mới");
+        if (updated > 0) parts.add(updated + " cập nhật thông tin");
+        if (unchanged > 0) parts.add(unchanged + " đã có sẵn, không đổi");
+        if (dupInFile > 0) parts.add(dupInFile + " dòng lặp trong file");
+        logger.log(null, Actor.ADMIN, admin, "STUDENT_IMPORT", String.join(", ", parts) + ", " + errors.size() + " dòng lỗi", null);
+        return new CsvImportResult(imported, errors, duplicates, String.join(", ", parts));
     }
 
     // ------------------------------------------------------------ phân công phòng thi
@@ -206,12 +265,62 @@ public class AccountService {
             }
         }
 
+        int skippedOther = 0;
+        if (touchStudents && !studentIds.isEmpty()) {
+            Map<Long, String> other = assignments.inOtherRoomOfSeries(exam.id(), exam.seriesId(), studentIds);
+            if (!other.isEmpty()) {
+                int before = studentIds.size();
+                studentIds.removeIf(other::containsKey);
+                skippedOther = before - studentIds.size();
+            }
+        }
         if (proctorIds != null) assignments.setProctors(exam.id(), proctorIds);
         if (touchStudents) assignments.assignStudents(exam.id(), studentIds, replace);
         logger.log(exam.id(), Actor.ADMIN, admin, "ROOM_ASSIGN", "giám thị="
                 + (proctorIds == null ? "giữ nguyên" : proctorIds.size()) + ", thí sinh +" + studentIds.size()
-                + (replace ? " (thay thế)" : ""), null);
+                + (replace ? " (thay thế)" : "")
+                + (skippedOther > 0 ? ", bỏ qua " + skippedOther + " đã ở phòng khác cùng kỳ thi" : ""), null);
         return current(exam.id());
+    }
+
+    /** inOtherRoom: "MÃSV (P102)" – đã thuộc phòng khác của cùng kỳ thi nên không thêm. */
+    public record RosterImport(int added, int alreadyInRoom, List<String> notFound, List<String> inOtherRoom) { }
+
+    private static final Pattern CODE_TOKEN = Pattern.compile("[A-Za-z0-9._-]{2,20}");
+    private static final int MAX_ROSTER_TOKENS = 50_000;
+
+    /**
+     * Thêm thí sinh vào phòng từ văn bản của file danh sách (CSV/Word/PDF): mọi "từ" có chữ số và trùng một mã SV
+     * trong CSDL được coi là thí sinh của phòng, nên file có cột tên, lớp, STT... vẫn đọc được.
+     * notFound: các từ trông giống mã SV (≥ 5 ký tự, có chữ số) nhưng không có tài khoản.
+     */
+    public RosterImport assignFromText(long examId, String text, String admin) {
+        ExamRow exam = exams.findById(examId)
+                .orElseThrow(() -> new ApiException(ErrorCode.ROOM_NOT_FOUND, "Không có phòng thi id=" + examId));
+        Set<String> candidates = new LinkedHashSet<>();
+        var m = CODE_TOKEN.matcher(text);
+        while (m.find() && candidates.size() < MAX_ROSTER_TOKENS) {
+            String t = m.group().toUpperCase();
+            if (t.chars().anyMatch(Character::isDigit) && STUDENT_CODE.matcher(t).matches()) candidates.add(t);
+        }
+        Map<String, Long> found = users.findStudentIds(candidates);
+        if (found.isEmpty()) fail("Không tìm thấy mã sinh viên nào trong file khớp với tài khoản thí sinh đã có");
+        Set<Long> before = new java.util.HashSet<>();
+        for (StudentRow s : assignments.studentsOf(examId)) before.add(s.id());
+        Map<Long, String> other = assignments.inOtherRoomOfSeries(examId, exam.seriesId(), found.values());
+        List<Long> ids = new ArrayList<>();
+        List<String> inOther = new ArrayList<>();
+        found.forEach((code, id) -> {
+            if (other.containsKey(id)) inOther.add(code + " (" + other.get(id) + ")");
+            else ids.add(id);
+        });
+        int already = (int) ids.stream().filter(before::contains).count();
+        if (!ids.isEmpty()) assignments.assignStudents(examId, ids, false);
+        List<String> notFound = candidates.stream()
+                .filter(c -> !found.containsKey(c) && c.length() >= 5).toList();
+        logger.log(exam.id(), Actor.ADMIN, admin, "ROOM_ASSIGN", "nhập file: thí sinh +" + (ids.size() - already)
+                + (inOther.isEmpty() ? "" : ", bỏ qua " + inOther.size() + " đã ở phòng khác cùng kỳ thi"), null);
+        return new RosterImport(ids.size() - already, already, notFound, inOther);
     }
 
     public RoomAssignResult current(long examId) {

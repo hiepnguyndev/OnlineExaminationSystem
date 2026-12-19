@@ -29,6 +29,12 @@ public class SessionManager {
         sessions.remove(session.key(), session);
     }
 
+    /** Ngắt phiên đang đăng nhập của tài khoản (nếu có), vd. khi tài khoản bị xóa. */
+    public void kick(vn.ltm.exam.common.model.Enums.Role role, String username, String reason, String message) {
+        Session s = sessions.get(role + ":" + username);
+        if (s != null && s.handler().isAlive()) s.handler().kick(reason, message);
+    }
+
     public int count() {
         return sessions.size();
     }
