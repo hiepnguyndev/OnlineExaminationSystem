@@ -1,0 +1,41 @@
+content,topic,A,B,C,D,correct,level
+Phím tắt lưu tệp đang mở là,Tin học - Mã đề 401,Ctrl + O,Ctrl + W,Ctrl + S,Ctrl + P,C,Dễ
+1 byte bằng bao nhiêu bit,Tin học - Mã đề 401,8,4,16,1024,A,Dễ
+Phần mở rộng của tệp văn bản Microsoft Word là,Tin học - Mã đề 401,.xlsx,.docx,.exe,.pptx,B,Dễ
+Thiết bị lưu trữ di động cắm qua cổng USB là,Tin học - Mã đề 401,Ổ đĩa flash USB,Card màn hình,RAM,CPU,A,Dễ
+Phím tắt chọn tất cả là,Tin học - Mã đề 401,Ctrl + E,Ctrl + A,Ctrl + S,Ctrl + C,B,Dễ
+"Để xem trang web, người dùng cần sử dụng",Tin học - Mã đề 401,Trình phát nhạc,Trình duyệt web,Phần mềm bảng tính,Trình soạn thảo văn bản,B,Dễ
+Phím tắt dán trong Windows là,Tin học - Mã đề 401,Ctrl + C,Ctrl + P,Ctrl + A,Ctrl + V,D,Dễ
+1 MB bằng,Tin học - Mã đề 401,1000 byte,100 KB,1024 bit,1024 KB,D,Dễ
+"Thiết bị chuyển văn bản, hình ảnh trên giấy thành dữ liệu số là",Tin học - Mã đề 401,Máy in,Loa,Màn hình,Máy quét (scanner),D,Dễ
+Thiết bị dùng để kết nối các mạng với nhau và chuyển tiếp gói tin là,Tin học - Mã đề 401,Máy in,Màn hình,Bàn phím,Bộ định tuyến (router),D,Dễ
+Phần mềm diệt virus được dùng để,Tin học - Mã đề 401,Vẽ hình,Soạn thảo văn bản,Phát hiện và loại bỏ phần mềm độc hại,Tăng dung lượng ổ cứng,C,Dễ
+"Trong PowerPoint, mỗi trang trình chiếu được gọi là",Tin học - Mã đề 401,Sheet,Cell,Page,Slide,D,Dễ
+Chức năng của hệ thống DNS là,Tin học - Mã đề 401,Truyền tệp tin,Chuyển tên miền thành địa chỉ IP,Cấp phát địa chỉ IP tự động,Mã hóa dữ liệu,B,Trung bình
+Chữ số F trong hệ thập lục phân bằng số thập phân,Tin học - Mã đề 401,10,14,16,15,D,Trung bình
+"Trong Python, len(""hello"") có giá trị",Tin học - Mã đề 401,5,6,0,4,A,Trung bình
+"Trong Python, hàm dùng để nhập dữ liệu từ bàn phím là",Tin học - Mã đề 401,input(),print(),scan(),read(),A,Trung bình
+"Trong Python, giá trị True có kiểu dữ liệu",Tin học - Mã đề 401,str,bool,int,float,B,Trung bình
+Số nhị phân 1010 bằng số thập phân,Tin học - Mã đề 401,10,12,8,5,A,Trung bình
+HTTPS bảo mật dữ liệu truyền đi nhờ giao thức,Tin học - Mã đề 401,ARP,TLS,FTP,UDP,B,Trung bình
+"Trong Python, với danh sách a = [1, 2, 3], phần tử a[0] có giá trị",Tin học - Mã đề 401,3,2,1,0,C,Trung bình
+"Trong sơ đồ khối biểu diễn thuật toán, hình thoi dùng để biểu diễn",Tin học - Mã đề 401,Bắt đầu hoặc kết thúc,Nhập hoặc xuất dữ liệu,"Phép so sánh, rẽ nhánh",Một phép tính,C,Trung bình
+"Trong Excel, hàm đếm số ô chứa giá trị số là",Tin học - Mã đề 401,ROUND,IF,COUNT,SUM,C,Trung bình
+Khóa ngoại (foreign key) được dùng để,Tin học - Mã đề 401,Sắp xếp dữ liệu,Mã hóa dữ liệu,Liên kết dữ liệu giữa hai bảng,Xác định duy nhất bản ghi trong bảng,C,Trung bình
+"Trong Python, hàm dùng để in dữ liệu ra màn hình là",Tin học - Mã đề 401,print(),write(),echo(),input(),A,Trung bình
+Số địa chỉ có thể gán cho máy trạm trong một mạng /24 là,Tin học - Mã đề 401,252,254,256,255,B,Khó
+Bộ nhớ ảo (virtual memory) là,Tin học - Mã đề 401,Bộ nhớ lưu trên mạng,Dùng một phần ổ đĩa làm bộ nhớ bổ sung cho RAM,Bộ nhớ của card đồ họa,Bộ nhớ chỉ đọc,B,Khó
+Thao tác thêm một phần tử vào đỉnh ngăn xếp gọi là,Tin học - Mã đề 401,dequeue,enqueue,push,pop,C,Khó
+Mệnh đề SQL dùng để lọc điều kiện trên các nhóm sau khi GROUP BY là,Tin học - Mã đề 401,ORDER BY,SELECT,WHERE,HAVING,D,Khó
+Độ phức tạp thời gian để truy cập một phần tử của mảng theo chỉ số là,Tin học - Mã đề 401,O(1),O(log n),O(n^2),O(n),A,Khó
+Lỗ hổng SQL Injection xảy ra khi,Tin học - Mã đề 401,Mạng bị mất kết nối,Bảng không có khóa chính,Dữ liệu người dùng được ghép trực tiếp vào câu lệnh SQL,Máy chủ cơ sở dữ liệu hết bộ nhớ,C,Khó
+Mục tiêu của tấn công DDoS là,Tin học - Mã đề 401,Mã hóa dữ liệu để đòi tiền chuộc,Sửa mã nguồn phần mềm,Đánh cắp mật khẩu,"Làm máy chủ quá tải, không phục vụ được người dùng",D,Khó
+Thứ tự các gói tin trong quá trình bắt tay ba bước của TCP là,Tin học - Mã đề 401,SYN -> SYN-ACK -> ACK,ACK -> SYN -> FIN,FIN -> ACK -> SYN,SYN -> ACK -> FIN,A,Khó
+"Trong mô hình OSI, tầng đảm bảo truyền dữ liệu tin cậy giữa hai tiến trình đầu cuối là",Tin học - Mã đề 401,Tầng vật lý,Tầng trình diễn,Tầng giao vận,Tầng mạng,C,Khó
+"Đoạn Python: a = [3, 1, 2]; a.sort(); print(a[0]) in ra",Tin học - Mã đề 401,0,3,2,1,D,Khó
+Câu lệnh SELECT AVG(Diem) FROM SinhVien cho biết,Tin học - Mã đề 401,Điểm trung bình của sinh viên,Điểm cao nhất,Số lượng sinh viên,Tổng điểm của sinh viên,A,Khó
+Độ phức tạp thời gian trong trường hợp xấu nhất của tìm kiếm tuần tự trên mảng n phần tử là,Tin học - Mã đề 401,O(1),O(n^2),O(log n),O(n),D,Khó
+Tính kế thừa trong lập trình hướng đối tượng cho phép,Tin học - Mã đề 401,Lớp con dùng lại thuộc tính và phương thức của lớp cha,Ẩn toàn bộ dữ liệu của lớp,Chạy nhiều luồng cùng lúc,Tự động chuyển đổi kiểu dữ liệu,A,Khó
+Tấn công XSS (Cross-site Scripting) là,Tin học - Mã đề 401,Nghe lén mạng không dây,Chèn mã kịch bản độc hại vào trang web để chạy trên trình duyệt người dùng,Đoán mật khẩu bằng cách thử lần lượt,Làm nghẽn máy chủ bằng rất nhiều yêu cầu,B,Khó
+Lớp trừu tượng (abstract class) là lớp,Tin học - Mã đề 401,Chỉ có đúng một đối tượng,Không có phương thức nào,Không thể tạo đối tượng trực tiếp,Không có tên,C,Khó
+"Đoạn Python sau in ra giá trị nào: s = 0; for i in range(1, 5): s += i; print(s)",Tin học - Mã đề 401,5,10,4,15,B,Khó

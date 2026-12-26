@@ -1,0 +1,41 @@
+content,topic,A,B,C,D,correct,level
+"Trong Excel, hàm dùng để tính trung bình cộng là",Tin học - Mã đề 403,AVERAGE,COUNT,SUM,MIN,A,Dễ
+Phần mềm nào sau đây là phần mềm bảng tính,Tin học - Mã đề 403,Paint,Microsoft Word,Microsoft Excel,Windows Media Player,C,Dễ
+Virus máy tính là,Tin học - Mã đề 403,Một loại vi khuẩn sinh học,Chương trình có khả năng tự lây lan và gây hại,Một phần mềm diệt virus,Một thiết bị phần cứng bị hỏng,B,Dễ
+Địa chỉ thư điện tử nào sau đây hợp lệ,Tin học - Mã đề 403,hocsinh@gmail.com,@hocsinh.gmail.com,hocsinh.gmail.com,hocsinh@gmail,A,Dễ
+Thiết bị nào sau đây là thiết bị vào,Tin học - Mã đề 403,Máy in,Màn hình,Bàn phím,Loa,C,Dễ
+Wi-Fi là công nghệ,Tin học - Mã đề 403,In ấn,Kết nối mạng không dây,Xử lý âm thanh,Lưu trữ dữ liệu,B,Dễ
+Phần mềm nào sau đây dùng để soạn thảo văn bản,Tin học - Mã đề 403,Google Chrome,Microsoft Excel,Windows,Microsoft Word,D,Dễ
+Đơn vị nhỏ nhất dùng để biểu diễn thông tin trong máy tính là,Tin học - Mã đề 403,Byte,KB,MB,Bit,D,Dễ
+"Trong Excel, giao của một hàng và một cột được gọi là",Tin học - Mã đề 403,Bảng,Vùng,Trang tính,Ô (cell),D,Dễ
+"Trong Excel, hàm dùng để tính tổng là",Tin học - Mã đề 403,MAX,COUNT,SUM,AVERAGE,C,Dễ
+Phần mềm nào sau đây là trình duyệt web,Tin học - Mã đề 403,Google Chrome,Notepad,Paint,Microsoft Excel,A,Dễ
+Mạng LAN là,Tin học - Mã đề 403,Mạng diện rộng,Mạng toàn cầu,Mạng đô thị,Mạng cục bộ,D,Dễ
+"Trong Excel, công thức =AVERAGE(2,4,6) cho kết quả",Tin học - Mã đề 403,12,2,6,4,D,Trung bình
+"Trong Python 3, kết quả của biểu thức 10 / 4 là",Tin học - Mã đề 403,2,3,2.0,2.5,D,Trung bình
+"Trong Excel, công thức =MIN(7,2,9) cho kết quả",Tin học - Mã đề 403,9,7,2,18,C,Trung bình
+Một địa chỉ IPv6 gồm bao nhiêu bit,Tin học - Mã đề 403,64,256,128,32,C,Trung bình
+Cổng mặc định của giao thức HTTP là,Tin học - Mã đề 403,80,21,22,443,A,Trung bình
+Phần mềm mã nguồn mở là phần mềm,Tin học - Mã đề 403,Không có mã nguồn,Cho phép xem và sửa đổi mã nguồn,Luôn phải trả phí bản quyền,Chỉ chạy được trên Windows,B,Trung bình
+Lừa đảo trực tuyến bằng email hoặc tin nhắn giả mạo để lấy thông tin cá nhân gọi là,Tin học - Mã đề 403,DDoS,Firewall,Backup,Phishing,D,Trung bình
+"Trong Python, kết quả của biểu thức 7 // 2 là",Tin học - Mã đề 403,1,3,4,3.5,B,Trung bình
+"Trong Excel, công thức =MAX(3,9,5) cho kết quả",Tin học - Mã đề 403,3,9,17,5,B,Trung bình
+Phần mềm thương mại là phần mềm,Tin học - Mã đề 403,Phải mua bản quyền để sử dụng,Không cần cài đặt,Luôn miễn phí,Cho phép tự do sửa mã nguồn,A,Trung bình
+"Trong Python, kết quả của ""Hello"" + ""World"" là",Tin học - Mã đề 403,Báo lỗi,HelloWorld,Hello+World,Hello World,B,Trung bình
+Khóa chính (primary key) trong cơ sở dữ liệu quan hệ có đặc điểm,Tin học - Mã đề 403,Chỉ dùng cho bảng có một cột,Luôn có kiểu văn bản,Xác định duy nhất mỗi bản ghi,Có thể trùng lặp giữa các bản ghi,C,Trung bình
+"Trong Python, kết quả của list(range(2, 10, 3)) là",Tin học - Mã đề 403,"[3, 6, 9]","[2, 5, 8, 11]","[2, 5, 8]","[2, 4, 6, 8]",C,Khó
+Cấu trúc dữ liệu hoạt động theo nguyên tắc vào trước ra trước (FIFO) là,Tin học - Mã đề 403,Hàng đợi (queue),Đồ thị,Ngăn xếp (stack),Cây,A,Khó
+Mệnh đề SQL dùng để nhóm các bản ghi có cùng giá trị là,Tin học - Mã đề 403,WHERE,ORDER BY,HAVING,GROUP BY,D,Khó
+Số bit tối thiểu cần dùng để biểu diễn 256 giá trị khác nhau là,Tin học - Mã đề 403,9,256,8,7,C,Khó
+Số thập phân 255 viết trong hệ thập lục phân là,Tin học - Mã đề 403,FF,100,F0,FE,A,Khó
+"Khi băm mật khẩu, salt được dùng để",Tin học - Mã đề 403,Nén mật khẩu cho ngắn hơn,Hai mật khẩu giống nhau cho ra mã băm khác nhau,Giải mã lại mật khẩu,Tăng độ dài tên đăng nhập,B,Khó
+Hàm đệ quy là hàm,Tin học - Mã đề 403,Có vòng lặp vô hạn,Không có tham số,Tự gọi lại chính nó,Trả về nhiều giá trị,C,Khó
+Số giá trị khác nhau có thể biểu diễn bằng 10 bit là,Tin học - Mã đề 403,512,1000,1024,100,C,Khó
+Thuật toán sắp xếp nào có độ phức tạp thời gian O(n log n) trong mọi trường hợp,Tin học - Mã đề 403,Sắp xếp chèn,Sắp xếp trộn (merge sort),Sắp xếp chọn,Sắp xếp nổi bọt,B,Khó
+Cho hàm Python: def f(n): return 1 if n <= 1 else n * f(n - 1). Giá trị của f(5) là,Tin học - Mã đề 403,15,120,5,24,B,Khó
+Bộ nhớ đệm (cache) của CPU có đặc điểm,Tin học - Mã đề 403,"Tốc độ rất cao, dung lượng nhỏ, nằm gần CPU",Chậm hơn ổ cứng,Giữ dữ liệu vĩnh viễn khi tắt máy,Dung lượng lớn nhất trong máy tính,A,Khó
+Độ phức tạp thời gian trong trường hợp xấu nhất của sắp xếp nổi bọt là,Tin học - Mã đề 403,O(n^2),O(n),O(n log n),O(log n),A,Khó
+Số địa chỉ có thể gán cho máy trạm trong một mạng /26 là,Tin học - Mã đề 403,62,126,30,64,A,Khó
+"Trong Excel, ô A1 có giá trị 4. Công thức =IF(A1>=5,""Đạt"",""Không đạt"") trả về",Tin học - Mã đề 403,FALSE,4,Đạt,Không đạt,D,Khó
+Mặt nạ mạng /24 tương ứng với,Tin học - Mã đề 403,255.255.255.255,255.0.0.0,255.255.0.0,255.255.255.0,D,Khó
+Địa chỉ 192.168.1.10 thuộc loại,Tin học - Mã đề 403,Địa chỉ quảng bá,Địa chỉ IP riêng (private),Địa chỉ loopback,Địa chỉ IP công cộng,B,Khó

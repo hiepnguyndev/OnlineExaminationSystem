@@ -1,0 +1,41 @@
+content,topic,A,B,C,D,correct,level
+Internet là,Tin học - Mã đề 402,Một hệ điều hành,Một thiết bị phần cứng,Mạng máy tính toàn cầu,Một phần mềm diệt virus,C,Dễ
+"Trong Excel, ô nằm ở cột B, hàng 3 có địa chỉ là",Tin học - Mã đề 402,B3,B-3,C2,3B,A,Dễ
+Phím tắt cắt trong Windows là,Tin học - Mã đề 402,Ctrl + V,Ctrl + C,Ctrl + X,Ctrl + Z,C,Dễ
+Ổ cứng SSD được dùng để,Tin học - Mã đề 402,Xử lý đồ họa,Phát sóng Wi-Fi,Hiển thị hình ảnh,Lưu trữ dữ liệu,D,Dễ
+1 KB bằng,Tin học - Mã đề 402,100 byte,1024 bit,1000 bit,1024 byte,D,Dễ
+Hệ đếm nhị phân sử dụng các chữ số,Tin học - Mã đề 402,Từ 0 đến 7,Từ 0 đến 9,0 và 1,1 và 2,C,Dễ
+Màn hình máy tính là thiết bị,Tin học - Mã đề 402,Ra,Vào,Xử lý,Lưu trữ,A,Dễ
+Phần mở rộng của tệp bảng tính Microsoft Excel là,Tin học - Mã đề 402,.pptx,.docx,.txt,.xlsx,D,Dễ
+WWW là viết tắt của,Tin học - Mã đề 402,World Wide Web,Wide World Web,Web World Wide,World Web Wide,A,Dễ
+Mạng WAN là,Tin học - Mã đề 402,Mạng trong một phòng,Mạng diện rộng,Mạng cục bộ,Mạng cá nhân,B,Dễ
+Hệ đếm thập phân sử dụng các chữ số,Tin học - Mã đề 402,Từ 0 đến 9,Từ 1 đến 10,Từ 0 đến 7,0 và 1,A,Dễ
+Hệ điều hành nào sau đây dùng cho điện thoại thông minh,Tin học - Mã đề 402,Photoshop,Android,Microsoft Word,Microsoft Excel,B,Dễ
+Giao thức dùng để gửi thư điện tử là,Tin học - Mã đề 402,HTTP,DNS,FTP,SMTP,D,Trung bình
+Giao thức cấp phát địa chỉ IP tự động cho máy trạm là,Tin học - Mã đề 402,FTP,DNS,DHCP,SMTP,C,Trung bình
+Số nhị phân 1100 bằng số thập phân,Tin học - Mã đề 402,12,10,6,14,A,Trung bình
+Thuật toán là,Tin học - Mã đề 402,Một ngôn ngữ lập trình,Dãy hữu hạn các thao tác để giải một bài toán,Một phần mềm ứng dụng,Một loại phần cứng,B,Trung bình
+Cổng mặc định của giao thức SSH là,Tin học - Mã đề 402,80,22,25,21,B,Trung bình
+"Trong Python, cấu trúc lặp thường dùng khi biết trước số lần lặp là",Tin học - Mã đề 402,def,while,if,for,D,Trung bình
+Số thập phân 15 viết trong hệ nhị phân là,Tin học - Mã đề 402,1011,1111,1110,10000,B,Trung bình
+"Trong Excel, hàm dùng để làm tròn số là",Tin học - Mã đề 402,MAX,SUM,ROUND,COUNT,C,Trung bình
+Giao thức dùng để truyền tải trang web là,Tin học - Mã đề 402,SMTP,FTP,HTTP,DHCP,C,Trung bình
+Cổng mặc định của giao thức HTTPS là,Tin học - Mã đề 402,21,443,80,25,B,Trung bình
+Một địa chỉ IPv4 gồm bao nhiêu bit,Tin học - Mã đề 402,128,64,32,16,C,Trung bình
+Tường lửa (firewall) được dùng để,Tin học - Mã đề 402,Kiểm soát lưu lượng mạng vào ra theo quy tắc,Sao lưu dữ liệu,Tăng tốc độ CPU,Làm mát máy tính,A,Trung bình
+Biểu thức logic (True and False) or True có giá trị,Tin học - Mã đề 402,None,True,False,Lỗi cú pháp,B,Khó
+Độ phức tạp thời gian trong trường hợp xấu nhất của sắp xếp chèn là,Tin học - Mã đề 402,O(1),O(n^2),O(n log n),O(n),B,Khó
+"Trong lập trình hướng đối tượng, tính đóng gói là",Tin học - Mã đề 402,Lớp con kế thừa thuộc tính của lớp cha,Tạo nhiều đối tượng từ một lớp,Một phương thức có nhiều cách thể hiện,"Che giấu dữ liệu bên trong đối tượng, chỉ cho truy cập qua phương thức",D,Khó
+"Trong Excel, ô A1 = 10 và B1 = 3. Công thức =MOD(A1,B1) cho kết quả",Tin học - Mã đề 402,10,3,0,1,D,Khó
+Biểu thức logic not (True or False) có giá trị,Tin học - Mã đề 402,Lỗi cú pháp,False,True,None,B,Khó
+Tính đa hình trong lập trình hướng đối tượng là,Tin học - Mã đề 402,Che giấu dữ liệu của đối tượng,Tạo đối tượng từ lớp,Cùng một phương thức có thể thực hiện khác nhau ở các lớp khác nhau,Lớp con kế thừa lớp cha,C,Khó
+Cấu trúc dữ liệu hoạt động theo nguyên tắc vào sau ra trước (LIFO) là,Tin học - Mã đề 402,Ngăn xếp (stack),Mảng,Hàng đợi (queue),Cây nhị phân,A,Khó
+Cách lưu mật khẩu người dùng an toàn nhất trong các cách sau là,Tin học - Mã đề 402,Băm bằng PBKDF2 có salt,Lưu dạng văn bản thường,Băm bằng MD5 không có salt,Mã hóa Base64,A,Khó
+Cách phòng chống SQL Injection hiệu quả nhất là,Tin học - Mã đề 402,Tách dữ liệu ra nhiều bảng hơn,Đặt tên bảng thật dài,Tắt tường lửa,Dùng câu lệnh tham số hóa (prepared statement),D,Khó
+"Trong Python, kết quả của biểu thức ""abc""[::-1] là",Tin học - Mã đề 402,c,a,abc,cba,D,Khó
+Độ phức tạp thời gian của tìm kiếm nhị phân trên mảng đã sắp xếp gồm n phần tử là,Tin học - Mã đề 402,O(n^2),O(n),O(log n),O(1),C,Khó
+"Thiết bị hoạt động ở tầng liên kết dữ liệu, chuyển khung dữ liệu theo địa chỉ MAC là",Tin học - Mã đề 402,Hub,Switch,Modem,Router,B,Khó
+Giao thức UDP thường được dùng cho,Tin học - Mã đề 402,Gửi thư điện tử,Truyền tệp tin cần chính xác tuyệt đối,"Truyền phát âm thanh, video trực tuyến",Truy cập trang web bảo mật,C,Khó
+Cho hàm Python: def g(n): return 0 if n == 0 else n + g(n - 1). Giá trị của g(4) là,Tin học - Mã đề 402,10,4,6,24,A,Khó
+Câu lệnh SELECT COUNT(*) FROM SinhVien WHERE Diem >= 5 cho biết,Tin học - Mã đề 402,Số sinh viên có điểm từ 5 trở lên,Danh sách sinh viên dưới 5 điểm,Điểm trung bình của sinh viên,Tổng điểm của các sinh viên,A,Khó
+Thao tác lấy một phần tử ra khỏi đầu hàng đợi gọi là,Tin học - Mã đề 402,insert,push,enqueue,dequeue,D,Khó

@@ -1,0 +1,67 @@
+BỘ ĐỀ THI TRẮC NGHIỆM - 5 MÔN, MỖI MÔN 4 MÃ ĐỀ
+=================================================
+
+1. CẤU TRÚC THƯ MỤC
+
+  1. Toán học (Word)    Mã đề 101, 102, 103, 104   (.docx)
+  2. Vật lý (PDF)       Mã đề 201, 202, 203, 204   (.pdf)
+  3. Tiếng Anh (TXT)    Mã đề 301, 302, 303, 304   (.txt)
+  4. Tin học (CSV)      Mã đề 401, 402, 403, 404   (.csv)
+  5. Lịch sử (Word)     Mã đề 501, 502, 503, 504   (.docx)
+  Danh sách thí sinh    46 sinh viên lớp 2023CN4, chia theo môn và phòng
+
+Hệ thống chỉ nhận 4 định dạng (Word, PDF, TXT, CSV) nên Word được dùng cho 2 môn.
+
+Mỗi mã đề: 40 câu, làm trong 60 phút, theo tỉ lệ mặc định của hệ thống
+  Dễ 30% = 12 câu  |  Trung bình 30% = 12 câu  |  Khó 40% = 16 câu
+Mỗi mã đề có đúng 10 câu đáp án A, 10 câu B, 10 câu C, 10 câu D.
+Không có câu nào lặp lại giữa các mã đề của cùng một môn.
+
+Các file đề có KÈM ĐÁP ÁN (dòng "Đáp án: X") vì đây là file để nhập ngân hàng câu hỏi.
+Không phát các file này cho thí sinh.
+
+
+2. NHẬP CÂU HỎI
+
+Trang quản trị -> tab Ngân hàng câu hỏi -> nhập file. Nhập lần lượt 20 file đề.
+Mỗi mã đề là một chủ đề riêng, ví dụ "Toán học - Mã đề 101", "Vật lý - Mã đề 203".
+Riêng file CSV được nhập ngay khi chọn file (không có bước xem trước).
+
+
+3. TẠO TÀI KHOẢN THÍ SINH
+
+Tab Tài khoản -> Nhập từ CSV -> chọn "Danh sách thí sinh\Tất cả thí sinh (5 môn).csv".
+Cột mật khẩu để trống: hệ thống tự sinh mật khẩu cho thí sinh mới và chỉ hiện MỘT LẦN,
+hãy tải CSV mật khẩu hoặc in phiếu ngay sau khi nhập. Thí sinh đã có tài khoản giữ mật khẩu cũ.
+
+Danh sách lấy từ "data\Thí Sinh\Danh sách thí sinh.csv"; mã thí sinh chính là mã sinh viên.
+
+
+4. TẠO PHÒNG THI VÀ PHÂN THÍ SINH
+
+Cả 46 sinh viên thi đủ 5 môn. Mỗi môn có 4 phòng, mỗi phòng làm 1 mã đề.
+Tạo MỖI MÔN MỘT KỲ THI riêng: trong cùng một kỳ thi, mỗi thí sinh chỉ được ở một phòng.
+
+
+  Môn         Phòng gợi ý               Mã đề         Thí sinh
+  Toán học    TOAN-P01 ... TOAN-P04     101 ... 104   46 sinh viên
+  Vật lý      LY-P01   ... LY-P04       201 ... 204   46 sinh viên
+  Tiếng Anh   ANH-P01  ... ANH-P04      301 ... 304   46 sinh viên
+  Tin học     TIN-P01  ... TIN-P04      401 ... 404   46 sinh viên
+  Lịch sử     SU-P01   ... SU-P04       501 ... 504   46 sinh viên
+
+Chia theo thứ tự danh sách, giống nhau ở cả 5 môn:
+
+  P01: 12 thí sinh, từ Phạm Trường An (2355010004) đến Vũ Đình Quốc Đạt (2355010060)
+  P02: 12 thí sinh, từ Đặng Đình Đức (2355010064) đến Nguyễn Quang Huy (2355010100)
+  P03: 11 thí sinh, từ Trịnh Đức Huy (2355010104) đến La Minh Phương (2355010160)
+  P04: 11 thí sinh, từ Vương Thị Tú Quyên (2355010164) đến Đinh Quang Vinh (2355010204)
+
+Khi tạo phòng (tab Phòng thi -> + Tạo phòng thi):
+  - Môn / chủ đề: chọn đúng mã đề của phòng, ví dụ phòng TOAN-P02 chọn "Toán học - Mã đề 102"
+  - Số câu: 40, thời gian: 60 phút
+  - Dễ 12, Trung bình 12, Khó 16 (hoặc để tỉ lệ 30% - 30% - 40%)
+
+Phân thí sinh (tab Phân công -> chọn phòng -> Chọn file danh sách):
+  chọn file "Danh sách thí sinh\<môn>\Phòng ... (Mã đề ...).csv" tương ứng.
+Mỗi môn còn có file "Tất cả thí sinh môn ...csv" (cùng 46 sinh viên).

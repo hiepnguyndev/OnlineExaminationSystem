@@ -1,0 +1,41 @@
+content,topic,A,B,C,D,correct,level
+Phím tắt tạo tài liệu mới là,Tin học - Mã đề 404,Ctrl + N,Ctrl + O,Ctrl + M,Ctrl + T,A,Dễ
+Phím tắt in tài liệu là,Tin học - Mã đề 404,Ctrl + D,Ctrl + N,Ctrl + I,Ctrl + P,D,Dễ
+CPU là viết tắt của,Tin học - Mã đề 404,Central Processing Unit,Computer Personal Unit,Central Program Unit,Control Processing Utility,A,Dễ
+Đặc điểm của bộ nhớ RAM là,Tin học - Mã đề 404,Là bộ nhớ đệm của máy in,"Chỉ đọc, không mất dữ liệu khi tắt máy","Truy cập ngẫu nhiên, mất dữ liệu khi tắt máy",Dùng để lưu trữ lâu dài,C,Dễ
+Phím tắt sao chép trong Windows là,Tin học - Mã đề 404,Ctrl + V,Ctrl + C,Ctrl + Z,Ctrl + X,B,Dễ
+Phần mềm nào sau đây là hệ điều hành,Tin học - Mã đề 404,Windows,Microsoft Word,Microsoft Excel,Google Chrome,A,Dễ
+Phím tắt hoàn tác thao tác vừa thực hiện là,Tin học - Mã đề 404,Ctrl + Y,Ctrl + N,Ctrl + Z,Ctrl + S,C,Dễ
+"Trong PowerPoint, phím để bắt đầu trình chiếu từ slide đầu tiên là",Tin học - Mã đề 404,F5,F2,F12,F1,A,Dễ
+Thiết bị nào sau đây là thiết bị ra,Tin học - Mã đề 404,Máy quét,Bàn phím,Chuột,Máy in,D,Dễ
+ROM là loại bộ nhớ,Tin học - Mã đề 404,Truy cập ngẫu nhiên,Đệm của CPU,Chỉ đọc,Ngoài,C,Dễ
+Thiết bị dùng để di chuyển con trỏ trên màn hình là,Tin học - Mã đề 404,Loa,Chuột,Micro,Máy in,B,Dễ
+1 GB bằng,Tin học - Mã đề 404,100 MB,1000 KB,1024 KB,1024 MB,D,Dễ
+"Trong Python, cấu trúc rẽ nhánh sử dụng từ khóa",Tin học - Mã đề 404,def,if,for,while,B,Trung bình
+Giao thức dùng để truyền tệp tin giữa các máy là,Tin học - Mã đề 404,HTTP,SMTP,DNS,FTP,D,Trung bình
+Số thập phân 8 viết trong hệ nhị phân là,Tin học - Mã đề 404,1000,1001,10000,111,A,Trung bình
+Chữ số A trong hệ thập lục phân bằng số thập phân,Tin học - Mã đề 404,11,16,1,10,D,Trung bình
+"Trong Python, với danh sách a = [5, 6, 7], phần tử a[-1] có giá trị",Tin học - Mã đề 404,6,5,7,-1,C,Trung bình
+"Trong Excel, công thức =SUM(1,2,3,4) cho kết quả",Tin học - Mã đề 404,2.5,24,10,4,C,Trung bình
+"Trong Python, kết quả của biểu thức 2 ** 3 là",Tin học - Mã đề 404,6,9,8,5,C,Trung bình
+"Trong Python, giá trị ""123"" (có dấu nháy) có kiểu dữ liệu",Tin học - Mã đề 404,float,bool,str,int,C,Trung bình
+Xác thực hai yếu tố (2FA) giúp,Tin học - Mã đề 404,Tăng bảo mật khi đăng nhập,Tự động sao lưu dữ liệu,Tăng tốc độ mạng,Giảm dung lượng lưu trữ,A,Trung bình
+"Trong Python, kết quả của biểu thức 7 % 3 là",Tin học - Mã đề 404,2.33,1,0,2,B,Trung bình
+Câu lệnh SQL dùng để thêm bản ghi mới vào bảng là,Tin học - Mã đề 404,CREATE,INSERT,SELECT,UPDATE,B,Trung bình
+Câu lệnh SQL dùng để truy vấn lấy dữ liệu là,Tin học - Mã đề 404,DELETE,UPDATE,INSERT,SELECT,D,Trung bình
+Cấu trúc dữ liệu thường dùng để duyệt đồ thị theo chiều rộng (BFS) là,Tin học - Mã đề 404,Ngăn xếp,Hàng đợi,Bảng băm,Cây nhị phân tìm kiếm,B,Khó
+"Trong Python, kết quả của [x * x for x in range(3)] là",Tin học - Mã đề 404,"[0, 1, 4]","[1, 4, 9]","[1, 2, 3]","[0, 1, 2]",A,Khó
+Phép nối INNER JOIN trả về,Tin học - Mã đề 404,Tất cả bản ghi của bảng bên trái,Các bản ghi có giá trị khớp ở cả hai bảng,Chỉ các bản ghi không khớp,Tất cả bản ghi của cả hai bảng,B,Khó
+Mệnh đề SQL dùng để sắp xếp kết quả truy vấn là,Tin học - Mã đề 404,HAVING,SORT,ORDER BY,GROUP BY,C,Khó
+"Khi gõ một tên miền vào trình duyệt, dịch vụ được dùng để tìm địa chỉ IP tương ứng là",Tin học - Mã đề 404,DNS,SMTP,DHCP,FTP,A,Khó
+"Đoạn Python: a = [1, 2, 3]; b = a; b.append(4). Khi đó len(a) bằng",Tin học - Mã đề 404,0,4,1,3,B,Khó
+Số nhị phân 10101 bằng số thập phân,Tin học - Mã đề 404,25,19,21,20,C,Khó
+Điểm khác biệt chính của TCP so với UDP là,Tin học - Mã đề 404,TCP không đảm bảo thứ tự gói tin,TCP không sử dụng số hiệu cổng,TCP thiết lập kết nối và đảm bảo truyền tin cậy,TCP nhanh hơn vì không cần xác nhận,C,Khó
+Độ phức tạp thời gian trung bình của thuật toán sắp xếp nhanh (quick sort) là,Tin học - Mã đề 404,O(n log n),O(n^2),O(n),O(log n),A,Khó
+Số thập phân 100 viết trong hệ thập lục phân là,Tin học - Mã đề 404,6A,A0,100,64,D,Khó
+"Trong mô hình OSI, tầng chịu trách nhiệm định tuyến gói tin là",Tin học - Mã đề 404,Tầng liên kết dữ liệu,Tầng ứng dụng,Tầng giao vận,Tầng mạng,D,Khó
+Điều kiện dừng trong hàm đệ quy dùng để,Tin học - Mã đề 404,Tăng tốc độ chương trình,Ngăn hàm tự gọi lại vô hạn,Trả về nhiều giá trị,Khai báo biến,B,Khó
+"Trong Python, kết quả của biểu thức ""python""[1:3] là",Tin học - Mã đề 404,py,yt,yth,pyt,B,Khó
+Mặt nạ mạng /16 tương ứng với,Tin học - Mã đề 404,255.255.0.0,255.255.255.0,255.255.255.128,255.0.0.0,A,Khó
+Số nhị phân 11011 bằng số thập phân,Tin học - Mã đề 404,23,25,29,27,D,Khó
+"Đoạn Python sau in ra giá trị nào: s = 1; for i in range(1, 4): s *= i; print(s)",Tin học - Mã đề 404,1,3,24,6,D,Khó
