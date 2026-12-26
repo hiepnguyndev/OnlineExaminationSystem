@@ -7,6 +7,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
@@ -25,10 +28,12 @@ import java.util.Properties;
  *       db.password=...
  *       tls.keystore=server.p12        (bỏ trống = không mã hóa)
  *       tls.password=changeit
- *       admin.password=admin123        (mật khẩu của tài khoản admin tạo ở lần chạy đầu)
- *       seed.demo=true                 (tạo dữ liệu mẫu ở lần chạy đầu)
+ *       admin.password=...             (mật khẩu tài khoản admin, đặt lại mỗi lần khởi động, tối thiểu 8 ký tự)
+ *       seed.demo=false                (true = CHẾ ĐỘ CHẠY THỬ: tạo dữ liệu mẫu, bỏ qua các kiểm tra an toàn)
+ *       allow.plaintext=false          (true = chấp nhận chạy không có TLS, chỉ dùng trong LAN tin cậy)
+ *       trusted.proxies=               (tên máy/IP của proxy được tin header CF-Connecting-IP, cách nhau dấu phẩy)
  *  3. Biến môi trường (dùng trong Docker): ADMIN_PORT, PROCTOR_PORT, STUDENT_PORT, WEB_PORT, DB_URL, DB_USER, DB_PASSWORD,
- *     TLS_KEYSTORE, TLS_PASSWORD, ADMIN_PASSWORD, SEED_DEMO.
+ *     TLS_KEYSTORE, TLS_PASSWORD, ADMIN_PASSWORD, SEED_DEMO, ALLOW_PLAINTEXT, TRUSTED_PROXIES.
  *  4. Tham số dòng lệnh:
  *       java -jar exam_server.jar [--admin-port N] [--proctor-port N] [--student-port N] [--web-port N]
  *                                 [--tls keystore.p12 matkhau] [--db-url URL] [--db-user USER] [--db-pass PASS]
@@ -36,7 +41,8 @@ import java.util.Properties;
 public record ServerConfig(int adminPort, int proctorPort, int studentPort, int webPort,
                            String dbUrl, String dbUser, String dbPassword,
                            Path keyStore, String keyPassword,
-                           String adminPassword, boolean seedDemo) {
+                           String adminPassword, boolean seedDemo,
+                           boolean allowPlaintext, List<String> trustedProxies) {
 
     public static final String FILE = "server.properties";
     public static final int DEFAULT_WEB_PORT = 8080;
@@ -46,7 +52,27 @@ public record ServerConfig(int adminPort, int proctorPort, int studentPort, int 
     public static final int MAX_STUDENT_CLIENTS = 300;
     public static final int MAX_PROCTOR_CLIENTS = 100;
     public static final int MAX_ADMIN_CLIENTS = 20;
+    /** Hai mật khẩu mặc định của các bản cũ, đã công khai trên GitHub nên không được dùng khi thi thật. */
     public static final String DEFAULT_ADMIN_PASSWORD = "admin123";
+    public static final String DEFAULT_DB_PASSWORD = "Exam@12345";
+    public static final int MIN_ADMIN_PASSWORD = 8;
+
+    /** Các lý do KHÔNG được phép chạy thật với cấu hình này (rỗng = ổn). */
+    public List<String> insecurities() {
+        List<String> list = new ArrayList<>();
+        if (DEFAULT_DB_PASSWORD.equals(dbPassword)) {
+            list.add("Mật khẩu CSDL đang là giá trị mặc định công khai: đổi MSSQL_SA_PASSWORD (xem README, mục Nâng cấp)");
+        }
+        if (!tls() && !allowPlaintext) {
+            list.add("Chưa có chứng chỉ TLS nên mật khẩu và bài thi đi qua mạng dạng chữ thường: đặt chứng chỉ vào certs/,"
+                    + " hoặc ALLOW_PLAINTEXT=true nếu chấp nhận chạy trong LAN tin cậy (khi đó camera không dùng được)");
+        }
+        return list;
+    }
+
+    public boolean strongAdminPassword() {
+        return adminPassword.length() >= MIN_ADMIN_PASSWORD && !DEFAULT_ADMIN_PASSWORD.equals(adminPassword);
+    }
 
     public boolean tls() {
         return keyStore != null;
@@ -92,7 +118,10 @@ public record ServerConfig(int adminPort, int proctorPort, int studentPort, int 
         String ks = text(env, "TLS_KEYSTORE", p, "tls.keystore", "");
         String ksPass = text(env, "TLS_PASSWORD", p, "tls.password", "changeit");
         String adminPass = text(env, "ADMIN_PASSWORD", p, "admin.password", DEFAULT_ADMIN_PASSWORD);
-        boolean seed = Boolean.parseBoolean(text(env, "SEED_DEMO", p, "seed.demo", "true"));
+        boolean seed = Boolean.parseBoolean(text(env, "SEED_DEMO", p, "seed.demo", "false"));
+        boolean plain = Boolean.parseBoolean(text(env, "ALLOW_PLAINTEXT", p, "allow.plaintext", "false"));
+        List<String> proxies = Arrays.stream(text(env, "TRUSTED_PROXIES", p, "trusted.proxies", "").split(","))
+                .map(String::trim).filter(x -> !x.isEmpty()).toList();
 
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
@@ -119,7 +148,7 @@ public record ServerConfig(int adminPort, int proctorPort, int studentPort, int 
             throw new IllegalArgumentException("Cổng web phải khác ba cổng còn lại (hoặc 0 để tắt)");
         }
         return new ServerConfig(adminPort, proctorPort, studentPort, webPort, dbUrl, dbUser, dbPass,
-                ks.isEmpty() ? null : Path.of(ks), ksPass, adminPass, seed);
+                ks.isEmpty() ? null : Path.of(ks), ksPass, adminPass, seed, plain, proxies);
     }
 
     private static String text(Map<String, String> env, String envKey, Properties p, String propKey, String def) {

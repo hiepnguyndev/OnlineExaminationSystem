@@ -352,12 +352,16 @@ public class AdminApp extends Application implements AdminListener {
         Platform.runLater(() -> {
             info((s.kind().equals("PROCTOR") ? "Giám thị " : "Thí sinh ") + s.username()
                     + (s.action().equals("CREATED") ? " đã được tạo" : " đã được cập nhật"));
+            if (s.issuedPassword() != null) {
+                Ui.showPasswords(java.util.List.of(new vn.ltm.exam.common.dto.Dtos.Credential(s.username(), "", "", s.issuedPassword())));
+            }
             if (accounts != null) accounts.refresh();
         });
     }
 
     @Override public void onStudentImport(CsvImportResult r) {
         Platform.runLater(() -> {
+            if (r.issued() != null && !r.issued().isEmpty()) Ui.showPasswords(r.issued());
             StringBuilder sb = new StringBuilder(r.note() != null ? "Nhập thí sinh: " + r.note() + "."
                     : "Đã nhập/cập nhật " + r.imported() + " thí sinh.");
             if (!r.errors().isEmpty()) {

@@ -10,14 +10,14 @@
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
--- 1. Tài khoản giám thị
+-- 1. Tài khoản quản trị
 -- ---------------------------------------------------------------------
 IF OBJECT_ID(N'dbo.admins', N'U') IS NULL
 BEGIN
     CREATE TABLE dbo.admins (
         id              BIGINT IDENTITY(1,1) PRIMARY KEY,
         username        NVARCHAR(50)  NOT NULL UNIQUE,
-        password_hash   VARCHAR(100)  NOT NULL,     -- Base64(SHA-256 lặp nhiều vòng của salt+password)
+        password_hash   VARCHAR(100)  NOT NULL,     -- pbkdf2$<số vòng>$<Base64> (bản cũ: chỉ có Base64)
         salt            VARCHAR(50)   NOT NULL,     -- Base64(16 byte ngẫu nhiên)
         full_name       NVARCHAR(100) NOT NULL,
         created_at      BIGINT        NOT NULL
@@ -33,7 +33,7 @@ BEGIN
     CREATE TABLE dbo.proctors (
         id              BIGINT IDENTITY(1,1) PRIMARY KEY,
         username        NVARCHAR(50)  NOT NULL UNIQUE,
-        password_hash   VARCHAR(100)  NOT NULL,     -- Base64(SHA-256 lặp nhiều vòng của salt+password)
+        password_hash   VARCHAR(100)  NOT NULL,     -- pbkdf2$<số vòng>$<Base64> (bản cũ: chỉ có Base64)
         salt            VARCHAR(50)   NOT NULL,
         full_name       NVARCHAR(100) NOT NULL,
         created_at      BIGINT        NOT NULL
@@ -252,6 +252,34 @@ BEGIN
     EXEC(N'ALTER TABLE dbo.event_logs DROP CONSTRAINT [' + @cn + N']');
     ALTER TABLE dbo.event_logs ADD CONSTRAINT ck_event_actor CHECK (actor_type IN ('ADMIN','PROCTOR','STUDENT','SYSTEM'));
 END
+GO
+
+-- Khóa tài khoản (không đăng nhập được, dữ liệu vẫn giữ)
+IF COL_LENGTH(N'dbo.students', N'is_locked') IS NULL
+    ALTER TABLE dbo.students ADD is_locked BIT NOT NULL CONSTRAINT df_students_locked DEFAULT 0;
+GO
+IF COL_LENGTH(N'dbo.proctors', N'is_locked') IS NULL
+    ALTER TABLE dbo.proctors ADD is_locked BIT NOT NULL CONSTRAINT df_proctors_locked DEFAULT 0;
+GO
+
+-- unique_papers = 1: exam_questions là KHO câu của phòng, mỗi thí sinh rút riêng theo *_count (hoặc question_count nếu NULL)
+IF COL_LENGTH(N'dbo.exams', N'unique_papers') IS NULL
+    ALTER TABLE dbo.exams ADD unique_papers BIT NOT NULL CONSTRAINT df_exams_unique DEFAULT 0,
+        easy_count INT NULL, medium_count INT NULL, hard_count INT NULL;
+GO
+-- Trang web chỉ hiện đề khi đang toàn màn hình
+IF COL_LENGTH(N'dbo.exams', N'require_fullscreen') IS NULL
+    ALTER TABLE dbo.exams ADD require_fullscreen BIT NOT NULL CONSTRAINT df_exams_fullscreen DEFAULT 1;
+GO
+
+IF COL_LENGTH(N'dbo.exams', N'require_camera') IS NULL
+    ALTER TABLE dbo.exams ADD require_camera BIT NOT NULL CONSTRAINT df_exams_camera DEFAULT 0;
+GO
+
+-- Cộng giờ riêng và đình chỉ từng thí sinh
+IF COL_LENGTH(N'dbo.attempts', N'extra_minutes') IS NULL
+    ALTER TABLE dbo.attempts ADD extra_minutes INT NOT NULL CONSTRAINT df_attempts_extra DEFAULT 0,
+        suspended_reason NVARCHAR(300) NULL;
 GO
 
 -- Tra cứu thí sinh theo lớp (phân công cả lớp vào phòng thi)

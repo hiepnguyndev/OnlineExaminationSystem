@@ -1,0 +1,18 @@
+# Chép thành server.properties khi chạy server KHÔNG dùng Docker
+port.admin=2203
+port.proctor=1702
+port.student=2009
+port.web=8080
+
+db.url=jdbc:sqlserver://localhost:1433;databaseName=ExamDB;encrypt=true;trustServerCertificate=true
+db.user=sa
+db.password=
+
+# Mật khẩu admin, áp dụng lại mỗi lần khởi động, ít nhất 8 ký tự
+admin.password=
+seed.demo=false
+
+# Chứng chỉ PKCS12; để trống thì phải đặt allow.plaintext=true
+#tls.keystore=certs/server.p12
+#tls.password=changeit
+allow.plaintext=false

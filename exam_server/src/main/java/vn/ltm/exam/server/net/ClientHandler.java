@@ -31,11 +31,11 @@ public class ClientHandler implements Runnable {
     private final ServerContext ctx;
     private final Role allowedRole;
     private final String remoteIp;
-    private int loginFailures;
     private volatile MessageChannel conn;
     private volatile Session session;
     private volatile boolean alive = true;
     private volatile boolean loggedOut;
+    private final long connectedAt = System.currentTimeMillis();
     /** Thời điểm nhận thông điệp gần nhất – HeartbeatMonitor dựa vào đây. */
     private volatile long lastSeen = System.currentTimeMillis();
 
@@ -161,13 +161,9 @@ public class ClientHandler implements Runnable {
 
     public Role allowedRole()            { return allowedRole; }
 
-    /** Đếm lần đăng nhập sai trên kết nối này (chống dò mật khẩu). */
-    public synchronized int recordLoginFailure() {
-        return ++loginFailures;
-    }
-
     public boolean isAlive()             { return alive; }
     public long lastSeen()               { return lastSeen; }
+    public long connectedAt()            { return connectedAt; }
     public Session session()             { return session; }
     public void setSession(Session s)    { this.session = s; }
     public String remoteIp()             { return remoteIp; }

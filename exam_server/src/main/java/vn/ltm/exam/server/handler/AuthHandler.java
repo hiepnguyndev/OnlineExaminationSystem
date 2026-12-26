@@ -2,6 +2,7 @@ package vn.ltm.exam.server.handler;
 
 import vn.ltm.exam.common.dto.Dtos.LoginOk;
 import vn.ltm.exam.common.dto.Dtos.LoginRequest;
+import vn.ltm.exam.common.dto.Dtos.PasswordChangeRequest;
 import vn.ltm.exam.common.dto.Dtos.Pong;
 import vn.ltm.exam.common.dto.Dtos.ResumeRequest;
 import vn.ltm.exam.common.model.Enums.Role;
@@ -15,10 +16,8 @@ import vn.ltm.exam.server.net.ClientHandler;
 import vn.ltm.exam.server.service.AuthService;
 import vn.ltm.exam.server.session.Session;
 
-/** LOGIN, LOGOUT, PING */
+/** LOGIN, RESUME, LOGOUT, PASSWORD_CHANGE, PING */
 public class AuthHandler {
-    private static final int MAX_LOGIN_FAILURES = 5;
-
     private final ServerContext ctx;
     private final AuthService auth;
 
@@ -31,6 +30,7 @@ public class AuthHandler {
         router.register(MessageType.LOGIN, Access.PUBLIC, this::login);
         router.register(MessageType.RESUME, Access.PUBLIC, this::resume);
         router.register(MessageType.LOGOUT, Access.ANY_USER, this::logout);
+        router.register(MessageType.PASSWORD_CHANGE, Access.ANY_USER, this::changePassword);
         router.register(MessageType.PING, Access.PUBLIC, this::ping);
     }
 
@@ -54,13 +54,9 @@ public class AuthHandler {
 
         Session session;
         try {
-            session = auth.authenticate(req.role(), username, req.password(), client);
+            session = auth.login(req.role(), username, req.password(), client, client.remoteIp());
         } catch (ApiException e) {
-            ctx.logger().log(null, actor, username, "LOGIN_FAILED", null, client.remoteIp());
-            if (client.recordLoginFailure() >= MAX_LOGIN_FAILURES) {
-                client.kick("TOO_MANY_ATTEMPTS", "Đăng nhập sai quá " + MAX_LOGIN_FAILURES + " lần");
-                return;
-            }
+            ctx.logger().log(null, actor, username, "LOGIN_FAILED", e.code().name(), client.remoteIp());
             throw e;
         }
         // Một tài khoản – một phiên
@@ -98,6 +94,16 @@ public class AuthHandler {
         Session s = client.session();
         if (s != null) auth.revokeResumeTokens(s.role(), s.username());
         client.logout(); // đóng kết nối; ClientHandler tự dọn phiên và ghi log LOGOUT
+    }
+
+    /** Đổi xong thì mọi mã phiên cũ hết hiệu lực; trả mã mới để trang web đang mở vẫn F5 được. */
+    private void changePassword(ClientHandler client, Message msg) {
+        PasswordChangeRequest req = msg.dataAs(PasswordChangeRequest.class);
+        Session s = client.session();
+        auth.changePassword(s, req.oldPassword(), req.newPassword(), client.remoteIp());
+        ctx.logger().log(null, Actor.of(s.role()), s.username(), "PASSWORD_CHANGE", null, client.remoteIp());
+        client.send(MessageType.PASSWORD_CHANGED, msg.getReqId(),
+                java.util.Map.of("resumeToken", auth.issueResumeToken(s.role(), s.username())));
     }
 
     private void ping(ClientHandler client, Message msg) {

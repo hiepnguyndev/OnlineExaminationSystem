@@ -22,3 +22,6 @@ cloudflare.ini
 # Khóa Cloudflare Tunnel - không đưa vào git
 cloudflared/*.json
 cloudflared/*.pem
+
+# Bản sao lưu CSDL có điểm và thông tin thí sinh
+backups/

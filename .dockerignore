@@ -9,3 +9,5 @@ docs
 certs
 
 cloudflared
+backups
+data

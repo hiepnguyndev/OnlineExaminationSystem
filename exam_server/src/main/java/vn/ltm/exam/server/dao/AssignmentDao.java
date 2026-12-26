@@ -37,7 +37,19 @@ public class AssignmentDao {
     public java.util.Optional<String> activeRoomCodeOf(long studentId) {
         String sql = "SELECT TOP 1 e.room_code FROM room_students rs JOIN exams e ON e.id = rs.exam_id "
                 + "WHERE rs.student_id = ? AND e.status IN ('OPEN','RUNNING') "
+                + "AND NOT EXISTS (SELECT 1 FROM attempts a WHERE a.exam_id = e.id AND a.student_id = rs.student_id "
+                + "AND a.status IN ('SUBMITTED','AUTO_SUBMITTED')) "
                 + "ORDER BY CASE e.status WHEN 'RUNNING' THEN 0 ELSE 1 END, e.started_at, e.id";
+        return firstCode(sql, studentId);
+    }
+
+    /** Phòng thí sinh nộp bài gần nhất – đăng nhập lại để xem kết quả khi không còn phòng nào phải thi. */
+    public java.util.Optional<String> lastSubmittedRoomCodeOf(long studentId) {
+        return firstCode("SELECT TOP 1 e.room_code FROM attempts a JOIN exams e ON e.id = a.exam_id "
+                + "WHERE a.student_id = ? AND a.status IN ('SUBMITTED','AUTO_SUBMITTED') ORDER BY a.submitted_at DESC", studentId);
+    }
+
+    private java.util.Optional<String> firstCode(String sql, long studentId) {
         try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, studentId);
             try (ResultSet rs = ps.executeQuery()) {
@@ -49,14 +61,15 @@ public class AssignmentDao {
     }
 
     public List<ProctorRow> proctorsOf(long examId) {
-        String sql = "SELECT p.id, p.username, p.password_hash, p.salt, p.full_name FROM room_proctors rp "
+        String sql = "SELECT p.id, p.username, p.password_hash, p.salt, p.full_name, p.is_locked FROM room_proctors rp "
                 + "JOIN proctors p ON p.id = rp.proctor_id WHERE rp.exam_id = ? ORDER BY p.username";
         List<ProctorRow> list = new ArrayList<>();
         try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, examId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    list.add(new ProctorRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)));
+                    list.add(new ProctorRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                            rs.getInt(6) == 1));
                 }
             }
             return list;
@@ -66,7 +79,7 @@ public class AssignmentDao {
     }
 
     public List<StudentRow> studentsOf(long examId) {
-        String sql = "SELECT s.id, s.student_code, s.full_name, s.class_name, s.password_hash, s.salt "
+        String sql = "SELECT s.id, s.student_code, s.full_name, s.class_name, s.password_hash, s.salt, s.is_locked "
                 + "FROM room_students rs JOIN students s ON s.id = rs.student_id WHERE rs.exam_id = ? "
                 + "ORDER BY s.student_code";
         List<StudentRow> list = new ArrayList<>();
@@ -75,7 +88,7 @@ public class AssignmentDao {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     list.add(new StudentRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                            rs.getString(5), rs.getString(6)));
+                            rs.getString(5), rs.getString(6), rs.getInt(7) == 1));
                 }
             }
             return list;

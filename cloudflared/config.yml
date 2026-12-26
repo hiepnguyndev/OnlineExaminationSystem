@@ -1,18 +1,17 @@
 # Cloudflare Tunnel: đưa trang web THÍ SINH và GIÁM THỊ ra Internet.
-# Chỉ những đường dẫn liệt kê dưới đây đi qua được; /admin, /ws/admin và mọi đường dẫn khác trả 404.
-# Quản trị chỉ dùng trên máy server hoặc qua LAN/Radmin.
+# Chỉ những đường dẫn liệt kê dưới đây đi qua được; mọi đường dẫn khác trả 404.
+# Quản trị: admin.ngdhiep-fithau.id.vn (chỉ /admin, /ws/admin, /api/import) – nên bật Cloudflare Access cho tên miền này.
 # credentials.json (khóa của tunnel) nằm cùng thư mục, KHÔNG đưa vào git.
 credentials-file: /etc/cloudflared/credentials.json
 
 ingress:
   - hostname: student.ngdhiep-fithau.id.vn
-    path: ^/(logo\.png|ws/student)?$
-    service: https://exam_server:8080
-    originRequest:
-      originServerName: student.ngdhiep-fithau.id.vn   # khớp tên trong chứng chỉ ở ./certs
+    path: ^/(logo\.png|ws/student|camera\.js|vendor/mediapipe/.*)?$
+    service: http://exam_server:8080   # server dang chay ALLOW_PLAINTEXT; co chung chi o ./certs thi doi lai https
   - hostname: proctor.ngdhiep-fithau.id.vn
     path: ^/(logo\.png|proctor|ws/proctor)?$
-    service: https://exam_server:8080
-    originRequest:
-      originServerName: proctor.ngdhiep-fithau.id.vn
+    service: http://exam_server:8080   # server dang chay ALLOW_PLAINTEXT; co chung chi o ./certs thi doi lai https
+  - hostname: admin.ngdhiep-fithau.id.vn
+    path: ^/(logo\.png|admin|ws/admin|api/import)?$
+    service: http://exam_server:8080   # server dang chay ALLOW_PLAINTEXT; co chung chi o ./certs thi doi lai https
   - service: http_status:404

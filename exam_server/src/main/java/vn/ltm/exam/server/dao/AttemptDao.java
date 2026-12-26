@@ -29,15 +29,16 @@ public class AttemptDao {
     }
 
     public Optional<AttemptRow> find(long examId, long studentId) {
-        String sql = "SELECT id, exam_id, student_id, status, question_order, option_order "
-                + "FROM attempts WHERE exam_id = ? AND student_id = ?";
+        String sql = "SELECT id, exam_id, student_id, status, question_order, option_order, "
+                + "extra_minutes, suspended_reason FROM attempts WHERE exam_id = ? AND student_id = ?";
         try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, examId);
             ps.setLong(2, studentId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) return Optional.empty();
                 return Optional.of(new AttemptRow(rs.getLong(1), rs.getLong(2), rs.getLong(3),
-                        AttemptStatus.valueOf(rs.getString(4)), rs.getString(5), rs.getString(6)));
+                        AttemptStatus.valueOf(rs.getString(4)), rs.getString(5), rs.getString(6),
+                            rs.getInt("extra_minutes"), rs.getString("suspended_reason")));
             }
         } catch (SQLException e) {
             throw new DataAccessException(e);
@@ -89,15 +90,16 @@ public class AttemptDao {
 
     /** Các lượt thi đang làm dở của kỳ thi (dùng khi tự nộp hàng loạt). */
     public List<AttemptRow> findInProgress(long examId) {
-        String sql = "SELECT id, exam_id, student_id, status, question_order, option_order "
-                + "FROM attempts WHERE exam_id = ? AND status = 'IN_PROGRESS'";
+        String sql = "SELECT id, exam_id, student_id, status, question_order, option_order, "
+                + "extra_minutes, suspended_reason FROM attempts WHERE exam_id = ? AND status = 'IN_PROGRESS'";
         List<AttemptRow> list = new ArrayList<>();
         try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, examId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     list.add(new AttemptRow(rs.getLong(1), rs.getLong(2), rs.getLong(3),
-                            AttemptStatus.valueOf(rs.getString(4)), rs.getString(5), rs.getString(6)));
+                            AttemptStatus.valueOf(rs.getString(4)), rs.getString(5), rs.getString(6),
+                            rs.getInt("extra_minutes"), rs.getString("suspended_reason")));
                 }
             }
         } catch (SQLException e) {
@@ -138,7 +140,7 @@ public class AttemptDao {
     /** Bảng điểm: mọi thí sinh đã vào phòng, sắp theo mã SV. */
     public List<ResultRow> results(long examId) {
         String sql = "SELECT s.student_code, s.full_name, s.class_name, a.status, a.correct_count, "
-                + "a.total_questions, a.score, a.submitted_at FROM attempts a "
+                + "a.total_questions, a.score, a.submitted_at, a.extra_minutes, a.suspended_reason FROM attempts a "
                 + "JOIN students s ON s.id = a.student_id WHERE a.exam_id = ? ORDER BY s.student_code";
         List<ResultRow> list = new ArrayList<>();
         try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
@@ -150,7 +152,7 @@ public class AttemptDao {
                             rs.getObject(5) == null ? null : rs.getInt(5),
                             rs.getObject(6) == null ? null : rs.getInt(6),
                             rs.getObject(7) == null ? null : rs.getDouble(7),
-                            rs.getObject(8) == null ? null : rs.getLong(8)));
+                            rs.getObject(8) == null ? null : rs.getLong(8), rs.getInt(9), rs.getString(10)));
                 }
             }
         } catch (SQLException e) {
@@ -162,7 +164,7 @@ public class AttemptDao {
     /** Mọi lượt thi của kỳ thi kèm mã SV, họ tên (nạp phòng khi server khởi động lại / giám thị theo dõi). */
     public List<AttemptWithStudent> findAllWithStudents(long examId) {
         String sql = "SELECT a.id, a.exam_id, a.student_id, a.status, a.question_order, a.option_order, "
-                + "s.student_code, s.full_name, a.score FROM attempts a JOIN students s ON s.id = a.student_id "
+                + "s.student_code, s.full_name, a.score, a.extra_minutes, a.suspended_reason FROM attempts a JOIN students s ON s.id = a.student_id "
                 + "WHERE a.exam_id = ?";
         List<AttemptWithStudent> list = new ArrayList<>();
         try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
@@ -170,7 +172,8 @@ public class AttemptDao {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     AttemptRow row = new AttemptRow(rs.getLong(1), rs.getLong(2), rs.getLong(3),
-                            AttemptStatus.valueOf(rs.getString(4)), rs.getString(5), rs.getString(6));
+                            AttemptStatus.valueOf(rs.getString(4)), rs.getString(5), rs.getString(6),
+                            rs.getInt("extra_minutes"), rs.getString("suspended_reason"));
                     list.add(new AttemptWithStudent(row, rs.getString(7), rs.getString(8),
                             rs.getObject(9) == null ? null : rs.getDouble(9)));
                 }
@@ -233,6 +236,55 @@ public class AttemptDao {
             ps.setLong(4, questionId);
             return ps.executeUpdate();
         }
+    }
+
+    /** Cộng giờ riêng: ghi TỔNG số phút cộng thêm của lượt thi. */
+    public void updateExtraMinutes(long attemptId, int extraMinutes) {
+        update("UPDATE attempts SET extra_minutes = ? WHERE id = ?", extraMinutes, attemptId);
+    }
+
+    public void updateSuspended(long attemptId, String reason) {
+        update("UPDATE attempts SET suspended_reason = ? WHERE id = ?", reason, attemptId);
+    }
+
+    private void update(String sql, Object value, long id) {
+        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setObject(1, value);
+            ps.setLong(2, id);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataAccessException(e);
+        }
+    }
+
+    /** Các phòng ĐÃ KẾT THÚC mà vẫn còn bài dở (tự nộp bị lỗi giữa chừng) – cần chấm bù. */
+    public List<Long> endedExamsWithStuckAttempts() {
+        String sql = "SELECT DISTINCT a.exam_id FROM attempts a JOIN exams e ON e.id = a.exam_id "
+                + "WHERE e.status = 'ENDED' AND a.status = 'IN_PROGRESS'";
+        List<Long> list = new ArrayList<>();
+        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) list.add(rs.getLong(1));
+        } catch (SQLException e) {
+            throw new DataAccessException(e);
+        }
+        return list;
+    }
+
+    /** Mọi đáp án của phòng trong một lượt đọc: attemptId -> (questionId -> optionId). */
+    public Map<Long, Map<Long, Long>> loadAllAnswers(long examId) {
+        String sql = "SELECT an.attempt_id, an.question_id, an.selected_option_id FROM answers an "
+                + "JOIN attempts a ON a.id = an.attempt_id WHERE a.exam_id = ? AND an.selected_option_id IS NOT NULL";
+        Map<Long, Map<Long, Long>> map = new HashMap<>();
+        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, examId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) map.computeIfAbsent(rs.getLong(1), k -> new HashMap<>()).put(rs.getLong(2), rs.getLong(3));
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException(e);
+        }
+        return map;
     }
 
     public Set<Long> loadFlags(long attemptId) {

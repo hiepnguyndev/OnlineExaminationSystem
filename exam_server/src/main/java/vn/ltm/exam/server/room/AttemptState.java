@@ -30,6 +30,24 @@ public class AttemptState {
     final Set<Long> flagged = ConcurrentHashMap.newKeySet();
     /** Số lần cửa sổ làm bài mất tiêu điểm. */
     final AtomicInteger focusLost = new AtomicInteger();
+    /** Các câu mà lần ghi CSDL gần nhất bị lỗi: id = đáp án, -id = cờ đánh dấu (guarded by this). */
+    final Set<Long> unsure = new java.util.HashSet<>();
+    // Trạng thái rời màn hình (guarded by this; awaySince/awayMs là volatile để luồng theo dõi đọc)
+    boolean unfocused;
+    boolean notFullscreen;
+    volatile long awaySince;     // 0 = đang ở màn hình thi
+    volatile long awayMs;        // tổng các quãng đã rời trước đó
+    // Camera (chỉ trang web)
+    volatile boolean cameraOn;
+    final AtomicInteger cameraAlerts = new AtomicInteger();
+    final Map<String, Long> lastAlertAt = new ConcurrentHashMap<>();
+    /** Ảnh mới nhất, null = không có ảnh mới từ lần đẩy trước. Chỉ nằm trong RAM. */
+    final java.util.concurrent.atomic.AtomicReference<String> frame = new java.util.concurrent.atomic.AtomicReference<>();
+    volatile int frameIntervalMs;
+    /** Số phút được cộng riêng. */
+    volatile int extraMinutes;
+    /** Khác null = bị đình chỉ. */
+    volatile String suspendedReason;
     /** Điểm sau khi nộp (null = chưa nộp). */
     volatile Double score;
     /** Kết nối hiện tại; null = offline. Đổi khi thí sinh vào lại từ máy/kết nối mới. */
@@ -41,6 +59,11 @@ public class AttemptState {
         this.studentCode = studentCode;
         this.fullName = fullName;
         this.status = status;
+    }
+
+    long awayMsNow() {
+        long since = awaySince;
+        return awayMs + (since > 0 ? System.currentTimeMillis() - since : 0);
     }
 
     boolean isOnline() {

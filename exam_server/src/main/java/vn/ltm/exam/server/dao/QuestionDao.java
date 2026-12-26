@@ -158,6 +158,25 @@ public class QuestionDao {
         });
     }
 
+    /** Tạo câu mới thay câu cũ (câu cũ xóa mềm); phòng còn ở bản nháp chuyển sang dùng câu mới. @return id câu mới */
+    public long replace(long oldId, NewQuestion q, long adminId) {
+        return db.inTransaction(c -> {
+            long now = System.currentTimeMillis();
+            long newId = insert(c, q, adminId, now);
+            try (PreparedStatement move = c.prepareStatement("UPDATE exam_questions SET question_id = ? WHERE question_id = ? "
+                         + "AND exam_id IN (SELECT id FROM exams WHERE status = 'DRAFT')");
+                 PreparedStatement del = c.prepareStatement("UPDATE questions SET is_deleted = 1, updated_at = ? WHERE id = ?")) {
+                move.setLong(1, newId);
+                move.setLong(2, oldId);
+                move.executeUpdate();
+                del.setLong(1, now);
+                del.setLong(2, oldId);
+                del.executeUpdate();
+            }
+            return newId;
+        });
+    }
+
     /** Xóa mềm: kỳ thi cũ vẫn xem lại được, kỳ thi mới không rút câu này nữa. */
     public boolean softDelete(long id) {
         return executeUpdate("UPDATE questions SET is_deleted = 1, updated_at = ? WHERE id = ? AND is_deleted = 0",

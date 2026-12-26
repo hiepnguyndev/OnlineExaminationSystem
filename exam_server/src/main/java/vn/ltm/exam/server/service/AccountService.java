@@ -1,8 +1,11 @@
 package vn.ltm.exam.server.service;
 
 import vn.ltm.exam.common.dto.Dtos.AccountDeleted;
+import vn.ltm.exam.common.dto.Dtos.AccountsLocked;
+import vn.ltm.exam.common.dto.Dtos.Credential;
 import vn.ltm.exam.common.dto.Dtos.CsvImportResult;
 import vn.ltm.exam.common.dto.Dtos.ImportError;
+import vn.ltm.exam.common.dto.Dtos.PasswordsIssued;
 import vn.ltm.exam.common.dto.Dtos.ProctorCreateRequest;
 import vn.ltm.exam.common.dto.Dtos.ProctorDto;
 import vn.ltm.exam.common.dto.Dtos.RoomAssignRequest;
@@ -41,11 +44,12 @@ import java.util.regex.Pattern;
 
 /**
  * Nghiệp vụ của quản trị: tạo tài khoản giám thị, tạo/nhập thí sinh, phân công phòng thi.
- * Mật khẩu luôn được băm (SHA-256 + salt) trước khi ghi CSDL.
+ * Mật khẩu luôn được băm (PBKDF2 + salt) trước khi ghi CSDL. Không có mật khẩu mặc định: để trống thì server sinh
+ * ngẫu nhiên cho từng người và trả về ĐÚNG MỘT LẦN để in phiếu tài khoản.
  */
 public class AccountService {
-    public static final String DEFAULT_STUDENT_PASSWORD = "HAU@123";
-    public static final int MIN_PASSWORD = 6;
+    public static final int MIN_PASSWORD = AuthService.MIN_PASSWORD;
+    private static final int MAX_RESET = 5_000;
     public static final int MAX_STUDENT_IMPORT = 20_000;
     private static final Pattern USERNAME = Pattern.compile("[A-Za-z0-9._-]{3,50}");
     private static final Pattern STUDENT_CODE = Pattern.compile("[A-Z0-9._-]{2,20}");
@@ -55,14 +59,76 @@ public class AccountService {
     private final ExamDao exams;
     private final EventLogger logger;
     private final SessionManager sessions;
+    private final AuthService auth;
 
     public AccountService(UserDao users, AssignmentDao assignments, ExamDao exams, EventLogger logger,
-                          SessionManager sessions) {
+                          SessionManager sessions, AuthService auth) {
         this.users = users;
         this.assignments = assignments;
         this.exams = exams;
         this.logger = logger;
         this.sessions = sessions;
+        this.auth = auth;
+    }
+
+    // ------------------------------------------------------------ cấp lại mật khẩu, khóa tài khoản
+
+    private record Account(Role role, long id, String username, String fullName, String className) { }
+
+    /** Sinh mật khẩu mới cho từng tài khoản; phiên đang đăng nhập bị ngắt. */
+    public PasswordsIssued resetPasswords(String kind, List<String> usernames, String admin) {
+        List<Account> list = find(kind, usernames);
+        List<Credential> out = list.parallelStream().map(a -> {
+            String pass = PasswordHasher.generate();
+            String salt = PasswordHasher.newSalt();
+            users.updatePassword(AuthService.tableOf(a.role()), a.id(), PasswordHasher.hashGenerated(pass, salt), salt);
+            return new Credential(a.username(), a.fullName(), a.className(), pass);
+        }).toList();
+        for (Account a : list) {
+            auth.accountChanged(a.role(), a.username());
+            sessions.kick(a.role(), a.username(), "PASSWORD_RESET", "Mật khẩu của bạn đã được cấp lại. Hãy đăng nhập bằng mật khẩu mới.");
+        }
+        logger.log(null, Actor.ADMIN, admin, "PASSWORD_RESET", kind + ": " + summary(list), null);
+        return new PasswordsIssued(kind, out);
+    }
+
+    public AccountsLocked setLocked(String kind, List<String> usernames, boolean locked, String admin) {
+        List<Account> list = find(kind, usernames);
+        for (Account a : list) {
+            users.setLocked(AuthService.tableOf(a.role()), a.id(), locked);
+            auth.accountChanged(a.role(), a.username());
+            if (locked) sessions.kick(a.role(), a.username(), "ACCOUNT_LOCKED", "Tài khoản của bạn đã bị quản trị viên khóa.");
+        }
+        logger.log(null, Actor.ADMIN, admin, locked ? "ACCOUNT_LOCK" : "ACCOUNT_UNLOCK", kind + ": " + summary(list), null);
+        return new AccountsLocked(kind, list.stream().map(Account::username).toList(), locked);
+    }
+
+    private List<Account> find(String kind, List<String> usernames) {
+        if (usernames == null || usernames.isEmpty()) fail("Chưa chọn tài khoản nào");
+        if (usernames.size() > MAX_RESET) fail("Mỗi lần chỉ xử lý tối đa " + MAX_RESET + " tài khoản");
+        List<Account> list = new ArrayList<>();
+        if ("PROCTOR".equals(kind)) {
+            Set<String> want = new LinkedHashSet<>(usernames);
+            for (ProctorRow p : users.listProctors()) {
+                if (want.contains(p.username())) list.add(new Account(Role.PROCTOR, p.id(), p.username(), p.fullName(), null));
+            }
+        } else if ("STUDENT".equals(kind)) {
+            Set<String> codes = new LinkedHashSet<>();
+            for (String u : usernames) codes.add(normalizeCode(u));
+            for (StudentRow s : users.findStudents(codes)) {
+                list.add(new Account(Role.STUDENT, s.id(), s.studentCode(), s.fullName(), s.className()));
+            }
+            list.sort(java.util.Comparator.comparing(Account::username));
+        } else {
+            throw new ApiException(ErrorCode.BAD_REQUEST, "kind phải là PROCTOR hoặc STUDENT");
+        }
+        if (list.isEmpty()) fail("Không tìm thấy tài khoản nào trong danh sách");
+        return list;
+    }
+
+    private static String summary(List<Account> list) {
+        return list.size() + " tài khoản: " + String.join(", ", list.stream().limit(20).map(Account::username).toList())
+                + (list.size() > 20 ? "..." : "");
     }
 
     // ------------------------------------------------------------ xóa tài khoản
@@ -92,33 +158,37 @@ public class AccountService {
 
     // ------------------------------------------------------------ giám thị
 
-    public ProctorDto createProctor(ProctorCreateRequest req, String admin) {
+    /** @return mật khẩu server vừa sinh, hoặc null nếu quản trị tự đặt */
+    public String createProctor(ProctorCreateRequest req, String admin) {
         String username = trim(req.username());
         String fullName = trim(req.fullName());
         if (!USERNAME.matcher(username).matches()) fail("Tên đăng nhập gồm 3-50 ký tự chữ, số, '.', '_' hoặc '-'");
         if (fullName.isEmpty() || fullName.length() > 100) fail("Họ tên không được trống (tối đa 100 ký tự)");
-        requirePassword(req.password());
+        String given = req.password() == null || req.password().isEmpty() ? null : req.password();
+        if (given != null) requirePassword(given);
+        String issued = given == null ? PasswordHasher.generate() : null;
         String salt = PasswordHasher.newSalt();
-        long id;
         try {
-            id = users.insertProctor(username, fullName, PasswordHasher.hash(req.password(), salt), salt,
-                    System.currentTimeMillis());
+            users.insertProctor(username, fullName, given != null ? PasswordHasher.hash(given, salt)
+                    : PasswordHasher.hashGenerated(issued, salt), salt, System.currentTimeMillis());
         } catch (DataAccessException e) {
             if (isDuplicate(e)) fail("Tên đăng nhập \"" + username + "\" đã tồn tại");
             throw e;
         }
         logger.log(null, Actor.ADMIN, admin, "PROCTOR_CREATE", username, null);
-        return new ProctorDto(id, username, fullName);
+        return issued;
     }
 
     public List<ProctorDto> listProctors() {
-        return users.listProctors().stream().map(p -> new ProctorDto(p.id(), p.username(), p.fullName())).toList();
+        return users.listProctors().stream().map(AccountService::toDto).toList();
     }
 
     // ------------------------------------------------------------ thí sinh
 
-    /** @return "CREATED" hoặc "UPDATED" */
-    public String createStudent(StudentCreateRequest req, String admin) {
+    /** action: "CREATED" | "UPDATED"; issued: mật khẩu server vừa sinh cho thí sinh mới (null nếu không sinh). */
+    public record StudentSaved(String action, String issued) { }
+
+    public StudentSaved createStudent(StudentCreateRequest req, String admin) {
         String code = normalizeCode(req.studentCode());
         String name = trim(req.fullName());
         String cls = emptyToNull(trim(req.className()));
@@ -126,10 +196,11 @@ public class AccountService {
         boolean exists = users.findStudent(code).isPresent();
         String password = req.password() == null || req.password().isEmpty() ? null : req.password();
         if (password != null) requirePassword(password);
-        if (!exists && password == null) password = DEFAULT_STUDENT_PASSWORD;
-        UpsertResult r = users.upsertStudents(List.of(newStudent(code, name, cls, password)));
+        String issued = !exists && password == null ? PasswordHasher.generate() : null;
+        UpsertResult r = users.upsertStudents(List.of(newStudent(code, name, cls, password, issued)));
+        if (password != null) auth.accountChanged(Role.STUDENT, code);
         logger.log(null, Actor.ADMIN, admin, "STUDENT_SAVE", code, null);
-        return r.created() > 0 ? "CREATED" : "UPDATED";
+        return new StudentSaved(r.created() > 0 ? "CREATED" : "UPDATED", issued);
     }
 
     public StudentListResult listStudents(String keyword, String className) {
@@ -140,7 +211,7 @@ public class AccountService {
     /**
      * Nhập danh sách thí sinh từ CSV: student_code,full_name,class_name[,password]
      * Mã SV đã có thì cập nhật họ tên/lớp (đổi mật khẩu chỉ khi có cột password); mã mới mà để trống mật khẩu
-     * thì dùng mật khẩu mặc định.
+     * thì server sinh mật khẩu ngẫu nhiên và trả về trong issued.
      */
     public CsvImportResult importStudents(String csv, String admin) {
         if (csv == null || csv.isBlank()) throw new ApiException(ErrorCode.BAD_REQUEST, "File rỗng");
@@ -183,6 +254,7 @@ public class AccountService {
             }
         }
         int imported = 0, created = 0, updated = 0, unchanged = 0;
+        List<Credential> issued = new ArrayList<>();
         if (!rows.isEmpty()) {
             // Thí sinh đã có với cùng họ tên, lớp và không đổi mật khẩu: không cần ghi lại
             for (StudentRow old : users.findStudents(rows.keySet())) {
@@ -197,12 +269,16 @@ public class AccountService {
             Set<String> existing = users.findStudentIds(rows.keySet()).keySet();
             List<String[]> list = new ArrayList<>();
             rows.forEach((code, v) -> list.add(new String[]{code, v[0], v[1], v[2], existing.contains(code) ? "1" : "0"}));
-            // Băm mật khẩu song song (mỗi mật khẩu ~10.000 vòng SHA-256)
-            List<NewStudent> students = list.parallelStream().map(v -> {
-                String pass = v[3];
-                if (pass == null && v[4].equals("0")) pass = DEFAULT_STUDENT_PASSWORD;
-                return newStudent(v[0], v[1], v[2], pass);
-            }).toList();
+            Map<String, String> generated = new java.util.HashMap<>();
+            for (String[] v : list) {
+                if (v[3] != null || v[4].equals("1")) continue;
+                String pass = PasswordHasher.generate();
+                generated.put(v[0], pass);
+                issued.add(new Credential(v[0], v[1], v[2], pass));
+            }
+            // Băm mật khẩu song song vì PBKDF2 cố tình chậm
+            List<NewStudent> students = list.parallelStream()
+                    .map(v -> newStudent(v[0], v[1], v[2], v[3], generated.get(v[0]))).toList();
             UpsertResult r = users.upsertStudents(students);
             created = r.created();
             updated = r.updated();
@@ -215,7 +291,7 @@ public class AccountService {
         if (unchanged > 0) parts.add(unchanged + " đã có sẵn, không đổi");
         if (dupInFile > 0) parts.add(dupInFile + " dòng lặp trong file");
         logger.log(null, Actor.ADMIN, admin, "STUDENT_IMPORT", String.join(", ", parts) + ", " + errors.size() + " dòng lỗi", null);
-        return new CsvImportResult(imported, errors, duplicates, String.join(", ", parts));
+        return new CsvImportResult(imported, errors, duplicates, String.join(", ", parts), issued);
     }
 
     // ------------------------------------------------------------ phân công phòng thi
@@ -326,21 +402,27 @@ public class AccountService {
     public RoomAssignResult current(long examId) {
         exams.findById(examId).orElseThrow(() -> new ApiException(ErrorCode.ROOM_NOT_FOUND, "Không có phòng thi id=" + examId));
         List<ProctorDto> proctors = assignments.proctorsOf(examId).stream()
-                .map(p -> new ProctorDto(p.id(), p.username(), p.fullName())).toList();
+                .map(AccountService::toDto).toList();
         List<StudentDto> students = assignments.studentsOf(examId).stream().map(AccountService::toDto).toList();
         return new RoomAssignResult(examId, proctors, students);
     }
 
     // ------------------------------------------------------------ tiện ích
 
-    private static NewStudent newStudent(String code, String name, String cls, String password) {
-        if (password == null) return new NewStudent(code, name, cls, null, null);
+    /** password: quản trị tự đặt; issued: server sinh; cả hai null = giữ mật khẩu cũ. */
+    private static NewStudent newStudent(String code, String name, String cls, String password, String issued) {
+        if (password == null && issued == null) return new NewStudent(code, name, cls, null, null);
         String salt = PasswordHasher.newSalt();
-        return new NewStudent(code, name, cls, PasswordHasher.hash(password, salt), salt);
+        return new NewStudent(code, name, cls, password != null ? PasswordHasher.hash(password, salt)
+                : PasswordHasher.hashGenerated(issued, salt), salt);
+    }
+
+    private static ProctorDto toDto(ProctorRow p) {
+        return new ProctorDto(p.id(), p.username(), p.fullName(), p.locked());
     }
 
     private static StudentDto toDto(StudentRow s) {
-        return new StudentDto(s.studentCode(), s.fullName(), s.className());
+        return new StudentDto(s.studentCode(), s.fullName(), s.className(), s.locked());
     }
 
     private static void validateStudent(String code, String name, String cls) {

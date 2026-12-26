@@ -22,12 +22,12 @@ S: java -jar exam_server/target/exam_server.jar
 G: mvn -q -pl exam_admin exec:java
 A, B: mvn -q -pl exam_client exec:java
 ```
-Server lần đầu chạy sẽ in `Đã tạo dữ liệu mẫu: admin/admin123, SV001..SV060/123456, phòng P101`.
+Server lần đầu chạy sẽ in `Đã tạo dữ liệu mẫu: admin, SV001..SV060/123456, phòng P101`.
 
 | # | Cửa sổ: lệnh | Kết quả mong đợi |
 |---|---|---|
 | 2.1 | G: `login admin sai` | `✗ [INVALID_CREDENTIALS]`; S ghi `LOGIN_FAILED` |
-| 2.2 | G: `login admin admin123` rồi `exams` | Bảng có kỳ thi id 1, phòng P101, `DRAFT` |
+| 2.2 | G: `login admin <ADMIN_PASSWORD>` rồi `exams` | Bảng có kỳ thi id 1, phòng P101, `DRAFT` |
 | 2.3 | G: `start 1` | `✗ [INVALID_STATE] ... (hiện tại: DRAFT)` – phải mở phòng trước |
 | 2.4 | A: `login SV001 123456`, `join P101` | `✗ [ROOM_NOT_FOUND] Phòng thi chưa mở...` (kỳ thi còn DRAFT) |
 | 2.5 | G: `open 1`; A: `join P101` | A: `Trạng thái: OPEN – Đang chờ giám thị bắt đầu...` |
@@ -53,7 +53,7 @@ Dùng lại 4 cửa sổ S, G, A, B như GĐ 2 (xóa database `ExamDB` để là
 
 | # | Cửa sổ: lệnh | Kết quả mong đợi |
 |---|---|---|
-| 3.1 | G: `login admin admin123`, `create P102 2 5 1 0 Kiểm tra nhanh` | `✓ Kỳ thi 2: DRAFT` (2 phút, 5 câu, xáo đề, **không** cho vào muộn) |
+| 3.1 | G: `login admin <ADMIN_PASSWORD>`, `create P102 2 5 1 0 Kiểm tra nhanh` | `✓ Kỳ thi 2: DRAFT` (2 phút, 5 câu, xáo đề, **không** cho vào muộn) |
 | 3.2 | G: `create P102 5 5 1 1 Trùng` | `✗ [VALIDATION_FAILED] Mã phòng P102 đã được dùng` |
 | 3.3 | G: `create P103 5 99 1 1 Quá nhiều` | `✗ [VALIDATION_FAILED] Ngân hàng chỉ có 10 câu` |
 | 3.4 | G: `open 2`; A: `login SV001 123456`, `join P102`; B: `login SV002 123456`, `join P102` | A, B đang chờ |
@@ -107,10 +107,10 @@ Chuẩn bị TLS: `cd scripts && ./gen_cert.sh 127.0.0.1` rồi chép `client_tr
 | # | Thao tác | Kết quả mong đợi |
 |---|---|---|
 | 5.1 | Chạy server có `--tls server.p12 changeit` | Dòng khởi động có `MÃ HÓA TLS` |
-| 5.2 | Mở giám thị (`exam_admin.jar`) | Màn hình đăng nhập hiện "🔒 Kết nối được mã hóa TLS"; đăng nhập `admin/admin123` vào được 4 tab |
+| 5.2 | Mở giám thị (`exam_admin.jar`) | Màn hình đăng nhập hiện "🔒 Kết nối được mã hóa TLS"; đăng nhập `admin/<ADMIN_PASSWORD>` vào được 4 tab |
 | 5.3 | Chạy client **không** có truststore vào server TLS | Báo lỗi "server có bật TLS mà client chưa cấu hình?"; server ghi `TLS_REJECTED` |
 | 5.4 | Tạo chứng chỉ khác (`gen_cert.sh` ở thư mục khác), dùng truststore đó | Client báo lỗi chứng chỉ (`PKIX path validation failed`), không kết nối được |
-| 5.5 | Tab **Ngân hàng câu hỏi** → *Nhập CSV...* → `questions_sample.csv` | Hộp thoại: "Đã nhập 5 câu hỏi", 3 dòng bị bỏ qua (dòng 8, 9, 10 kèm lý do); bảng có câu nhiều dòng, câu 2 phương án |
+| 5.5 | Tab **Ngân hàng câu hỏi** → *Nhập CSV...* → `questions_sample.csv` | Hộp thoại: "Đã nhập 5 câu hỏi"; bảng có câu nhiều dòng, câu 2 phương án |
 | 5.6 | *+ Thêm*: để trống nội dung / chỉ 1 phương án / không chọn đáp án đúng | Hộp thoại báo lỗi tại chỗ, không đóng |
 | 5.7 | Chọn 1 câu → *Sửa* (hoặc nhấp đúp) → đổi nội dung → OK; *Xóa* một câu | Thanh trạng thái "Đã sửa/Đã xóa câu hỏi #..."; bảng cập nhật |
 | 5.8 | Tab **Kỳ thi** → *+ Tạo kỳ thi* (phòng P501, 10 phút, 8 câu) → *Mở phòng* | Nút bật/tắt đúng theo trạng thái (Nháp → Đang mở phòng) |
@@ -154,9 +154,9 @@ Chuẩn bị: `start.bat` (SEED_DEMO=true), có sẵn `admin`, `giamthi1`, `SV00
 | # | Thao tác | Kết quả mong đợi |
 |---|---|---|
 | 6.1 | Đăng nhập `admin` ở cổng 1702 (chọn "Giám thị") | Từ chối `FORBIDDEN` |
-| 6.2 | Đăng nhập `SV001` ở cổng 2203 / 1702 | Từ chối `FORBIDDEN`; sai mật khẩu 5 lần → bị ngắt kết nối |
+| 6.2 | Đăng nhập `SV001` ở cổng 2203 / 1702 | Từ chối `FORBIDDEN`; sai mật khẩu 5 lần → `TOO_MANY_ATTEMPTS`, phải chờ 1 phút |
 | 6.3 | Quản trị: *+ Kỳ thi* "Cuối kỳ", *+ Phòng thi* P201 và P202 | Hai phòng hiện trong tab, cột Kỳ thi = "Cuối kỳ" |
-| 6.4 | Tab *Tài khoản*: tạo giám thị `gt2`; nhập `students_sample.csv` | Danh sách có SV101–SV103; mật khẩu trống = 123456 |
+| 6.4 | Tab *Tài khoản*: tạo giám thị `gt2`; nhập `students_sample.csv` | Danh sách có SV101–SV103; hiện bảng mật khẩu server vừa sinh |
 | 6.5 | Tab *Phân công*: P201 → `giamthi1`; P202 → `gt2`; thêm SV101, SV102 vào P201, SV103 vào P202 | Hiện đúng giám thị/thí sinh của từng phòng |
 | 6.6 | Giám thị `giamthi1` (cổng 1702) | Chỉ thấy P101 và P201; **không có** tab Ngân hàng câu hỏi/Tài khoản/Phân công; gửi thủ công `MONITOR_SUBSCRIBE` phòng P202 → `NOT_ASSIGNED` |
 | 6.7 | SV103 nhập mã phòng P201 | `NOT_ASSIGNED` (chỉ vào được P202) |
@@ -167,3 +167,12 @@ Chuẩn bị: `start.bat` (SEED_DEMO=true), có sẵn `admin`, `giamthi1`, `SV00
 | 6.12 | Quản trị: *Nhập từ file...* chọn `questions_sample.txt` (rồi thử một file .docx/.pdf cùng mẫu) | Hộp xem trước "Nhận dạng được 3 câu"; sau khi đồng ý, 3 câu vào ngân hàng |
 | 6.13 | `docker compose down` rồi `up` lại | Dữ liệu còn nguyên (volume), không tạo trùng dữ liệu mẫu |
 | 6.14 | Đặt `fullchain.pem`/`privkey.pem` vào `certs/`, chạy lại; client `tls.enabled=true` dùng tên miền | Màn hình đăng nhập hiện "🔒 Kết nối được mã hóa TLS" |
+
+## 7. Trước buổi thi thật đầu tiên
+| # | Việc | Kết quả mong đợi |
+|---|---|---|
+| 7.1 | `mvn test` với `TEST_DB_URL` trỏ tới SQL Server thật | Đạt toàn bộ |
+| 7.2 | `start.bat` trên máy server, mở `https://<tên miền>/` ở máy thí sinh | Trang mở được, `docker compose ps` hiện `healthy` |
+| 7.3 | Chạy `scripts/backup`, rồi khôi phục thử trên **máy khác** | Dữ liệu đủ |
+| 7.4 | Thi thử một phòng có camera và toàn màn hình với đúng loại máy sẽ dùng | Giám thị thấy hình; thoát toàn màn hình thì đề bị che |
+| 7.5 | Đang thi thử: rút mạng một máy, rồi `docker compose restart exam_server` | Đáp án còn đủ, thí sinh tự vào lại |

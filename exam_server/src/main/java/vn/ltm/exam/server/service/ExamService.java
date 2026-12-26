@@ -60,9 +60,11 @@ public class ExamService {
                 !Boolean.FALSE.equals(req.shuffleQuestions()),   // mặc định: bật
                 !Boolean.FALSE.equals(req.shuffleOptions()),
                 !Boolean.FALSE.equals(req.allowLateJoin()),
-                topic, perLevel, req.seriesId(), adminId, System.currentTimeMillis());
+                topic, perLevel, req.seriesId(), adminId, System.currentTimeMillis(),
+                Boolean.TRUE.equals(req.uniquePapers()), !Boolean.FALSE.equals(req.requireFullscreen()),
+                Boolean.TRUE.equals(req.requireCamera()));
         logger.log(id, Actor.ADMIN, adminName, "ROOM_CREATE", "room=" + room + ", series=" + req.seriesId()
-                + ", " + count + " câu"
+                + ", " + count + " câu" + (Boolean.TRUE.equals(req.uniquePapers()) ? ", mỗi thí sinh một đề" : "")
                 + (perLevel == null ? "" : " (dễ/tb/khó " + perLevel[0] + "/" + perLevel[1] + "/" + perLevel[2] + ")"), null);
         return id;
     }

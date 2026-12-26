@@ -24,6 +24,28 @@ public class PaperGenerator {
 
     public record Orders(List<Long> questionOrder, Map<Long, List<Long>> optionOrder) { }
 
+    /** Kho câu có đủ để rút một đề không. */
+    public boolean canPick(java.util.Collection<QuestionItem> pool, int count, int[] perLevel) {
+        if (perLevel == null) return pool.size() >= count;
+        for (int lv = 1; lv <= perLevel.length; lv++) {
+            int level = lv;
+            if (pool.stream().filter(q -> q.level() == level).count() < perLevel[lv - 1]) return false;
+        }
+        return true;
+    }
+
+    /** Rút ngẫu nhiên một đề từ kho câu của phòng, giữ đúng số câu từng mức độ và thứ tự gốc của kho. */
+    public List<QuestionItem> pick(List<QuestionItem> pool, int count, int[] perLevel) {
+        List<QuestionItem> shuffled = new ArrayList<>(pool);
+        Collections.shuffle(shuffled, ThreadLocalRandom.current());
+        int[] left = perLevel == null ? null : perLevel.clone();
+        java.util.Set<Long> chosen = new java.util.HashSet<>();
+        for (QuestionItem q : shuffled) {
+            if (left == null ? chosen.size() < count : left[q.level() - 1]-- > 0) chosen.add(q.id());
+        }
+        return pool.stream().filter(q -> chosen.contains(q.id())).toList();
+    }
+
     /** Dùng ThreadLocalRandom: an toàn và không tranh chấp khi nhiều luồng cùng sinh đề. */
     public Orders generate(List<QuestionItem> questions, boolean shuffleQuestions, boolean shuffleOptions) {
         return generate(questions, shuffleQuestions, shuffleOptions, ThreadLocalRandom.current());

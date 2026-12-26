@@ -1,7 +1,7 @@
 # Chạy server thi + SQL Server chỉ bằng một thao tác:
 #   - Windows: nhấp đúp start.bat        - Linux/macOS: ./start.sh
 #   - hoặc trong Docker Desktop: mở thư mục này, chạy "docker compose up -d --build"
-# Cấu hình (mật khẩu...) đặt trong file .env (sao chép từ .env.example); không có .env vẫn chạy với mặc định.
+# Cấu hình (mật khẩu...) đặt trong file .env (start.bat / start.sh tự tạo; hoặc sao chép từ .env.example).
 #
 # Cổng mở ra mạng LAN:  2203 = quản trị   1702 = giám thị   2009 = thí sinh (ứng dụng JavaFX)
 #                       80 = trang web thí sinh (trình duyệt, không cần cài gì): http://student.ngdhiep-fithau.id.vn
@@ -14,8 +14,9 @@ services:
     container_name: exam_sqlserver
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:-Exam@12345}
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Chưa đặt MSSQL_SA_PASSWORD trong .env (chạy start.bat hoặc start.sh để tự tạo)}
       MSSQL_PID: Express
+      TZ: Asia/Ho_Chi_Minh
     ports:
       - "127.0.0.1:1433:1433"   # chỉ máy này xem được CSDL bằng SSMS / Azure Data Studio (xóa dòng này nếu không cần)
     volumes:
@@ -27,6 +28,8 @@ services:
       retries: 12
       start_period: 20s
     restart: unless-stopped
+    logging: &log
+      options: { max-size: "20m", max-file: "5" }   # log không làm đầy ổ đĩa
 
   exam_server:
     build: .
@@ -41,9 +44,11 @@ services:
       WEB_PORT: 8080                                  # cổng web TRONG container (ra ngoài là WEB_HOST_PORT, mặc định 80)
       DB_URL: jdbc:sqlserver://db:1433;databaseName=ExamDB;encrypt=true;trustServerCertificate=true
       DB_USER: sa
-      DB_PASSWORD: ${MSSQL_SA_PASSWORD:-Exam@12345}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123}     # mật khẩu tài khoản "admin" – chỉ dùng ở LẦN CHẠY ĐẦU
-      SEED_DEMO: ${SEED_DEMO:-true}                   # true: tạo dữ liệu mẫu (giamthi1, SV001..SV060, phòng P101)
+      DB_PASSWORD: ${MSSQL_SA_PASSWORD:?Chưa đặt MSSQL_SA_PASSWORD trong .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Chưa đặt ADMIN_PASSWORD trong .env}   # mật khẩu tài khoản "admin", áp dụng lại mỗi lần khởi động
+      SEED_DEMO: ${SEED_DEMO:-false}                  # true: CHẠY THỬ, tạo dữ liệu mẫu và bỏ qua kiểm tra an toàn
+      ALLOW_PLAINTEXT: ${ALLOW_PLAINTEXT:-false}      # true: chấp nhận chạy không có TLS (chỉ LAN tin cậy)
+      TRUSTED_PROXIES: cloudflared                    # chỉ tin IP thật do container cloudflared gửi kèm
       TLS_PASSWORD: ${TLS_PASSWORD:-changeit}
     ports:
       - "2203:2203"
@@ -52,7 +57,14 @@ services:
       - "${WEB_HOST_PORT:-80}:8080"   # trang web + WebSocket cho thí sinh, giám thị, quản trị; đổi WEB_HOST_PORT trong .env nếu cổng 80 đã bị chiếm
     volumes:
       - ./certs:/certs:ro      # (tùy chọn) đặt fullchain.pem + privkey.pem vào ./certs để bật TLS; thư mục trống = không mã hóa
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsk https://localhost:8080/health || curl -fs http://localhost:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 60s
     restart: unless-stopped
+    logging: *log
 
   # (tùy chọn) Cloudflare Tunnel cho thí sinh + giám thị truy cập từ Internet; quy tắc ở cloudflared/config.yml.
   # Bật bằng cách thêm COMPOSE_PROFILES=tunnel và TUNNEL_ID=<mã tunnel> vào .env
@@ -67,6 +79,7 @@ services:
     depends_on:
       - exam_server
     restart: unless-stopped
+    logging: *log
 
 volumes:
   mssql-data:

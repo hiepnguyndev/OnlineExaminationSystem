@@ -2,7 +2,11 @@ package vn.ltm.exam.server.handler;
 
 import vn.ltm.exam.common.dto.Dtos.AnswerAck;
 import vn.ltm.exam.common.dto.Dtos.AnswerRequest;
+import vn.ltm.exam.common.dto.Dtos.CameraAlert;
+import vn.ltm.exam.common.dto.Dtos.CameraFrame;
+import vn.ltm.exam.common.dto.Dtos.CameraStatus;
 import vn.ltm.exam.common.dto.Dtos.FlagRequest;
+import vn.ltm.exam.common.dto.Dtos.FullscreenEvent;
 import vn.ltm.exam.common.dto.Dtos.FocusEvent;
 import vn.ltm.exam.common.dto.Dtos.JoinRoomRequest;
 import vn.ltm.exam.common.protocol.ErrorCode;
@@ -15,7 +19,7 @@ import vn.ltm.exam.server.net.ClientHandler;
 import vn.ltm.exam.server.room.ExamRoom;
 import vn.ltm.exam.server.session.Session;
 
-/** JOIN_ROOM, ANSWER, FLAG, SUBMIT, FOCUS_EVENT (thí sinh) */
+/** JOIN_ROOM, ANSWER, FLAG, SUBMIT, FOCUS_EVENT, FULLSCREEN_EVENT, CAMERA_* (thí sinh) */
 public class StudentExamHandler {
     private final ServerContext ctx;
 
@@ -29,6 +33,24 @@ public class StudentExamHandler {
         router.register(MessageType.SUBMIT, Access.STUDENT, this::submit);
         router.register(MessageType.FLAG, Access.STUDENT, this::flag);
         router.register(MessageType.FOCUS_EVENT, Access.STUDENT, this::focus);
+        router.register(MessageType.FULLSCREEN_EVENT, Access.STUDENT, (client, msg) -> {
+            Boolean active = msg.dataAs(FullscreenEvent.class).active();
+            if (active == null) throw new ApiException(ErrorCode.BAD_REQUEST, "Thiếu active");
+            Session s = client.session();
+            currentRoom(s).fullscreen(s.username(), active, client.remoteIp());
+        });
+        router.register(MessageType.CAMERA_STATUS, Access.STUDENT, (client, msg) -> {
+            Session s = client.session();
+            currentRoom(s).cameraStatus(s.username(), Boolean.TRUE.equals(msg.dataAs(CameraStatus.class).on()), client.remoteIp());
+        });
+        router.register(MessageType.CAMERA_FRAME, Access.STUDENT, (client, msg) -> {
+            Session s = client.session();
+            currentRoom(s).cameraFrame(s.username(), msg.dataAs(CameraFrame.class).image());
+        });
+        router.register(MessageType.CAMERA_ALERT, Access.STUDENT, (client, msg) -> {
+            Session s = client.session();
+            currentRoom(s).cameraAlert(s.username(), msg.dataAs(CameraAlert.class).kind(), client.remoteIp());
+        });
         router.register(MessageType.REVIEW_GET, Access.STUDENT, this::review);
     }
 
@@ -73,14 +95,17 @@ public class StudentExamHandler {
         String code = req.roomCode() == null ? "" : req.roomCode().trim().toUpperCase();
         if (code.isEmpty()) {
             // Không gửi mã phòng (trang web): tự vào phòng thí sinh được phân công đang mở/đang thi
+            // không còn phòng nào phải thi thì về phòng vừa nộp bài để xem lại kết quả
             code = ctx.assignments().activeRoomCodeOf(s.userId())
+                    .or(() -> ctx.assignments().lastSubmittedRoomCodeOf(s.userId()))
                     .orElseThrow(() -> new ApiException(ErrorCode.ROOM_NOT_FOUND,
                             "Chưa có phòng thi nào của bạn được mở. Vui lòng chờ giám thị mở phòng."));
         }
         String roomCode = code;
         ExamRoom room = ctx.rooms().findByRoomCode(roomCode)
                 .orElseThrow(() -> new ApiException(ErrorCode.ROOM_NOT_FOUND, "Không tìm thấy phòng " + roomCode));
-        if (s.examId() != null && s.examId() != room.examId()) {
+        ExamRoom old = s.examId() == null || s.examId() == room.examId() ? null : ctx.rooms().getIfLoaded(s.examId());
+        if (old != null && !old.isDone(s.username())) {
             throw new ApiException(ErrorCode.INVALID_STATE, "Bạn đang ở một phòng thi khác");
         }
         // Thí sinh chỉ vào được phòng thi đã được phân vào

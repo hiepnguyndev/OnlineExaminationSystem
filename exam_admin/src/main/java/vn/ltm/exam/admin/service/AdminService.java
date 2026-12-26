@@ -157,7 +157,7 @@ public class AdminService implements Closeable {
     public void createExam(String name, String roomCode, int minutes, int questionCount,
                            boolean shuffle, boolean allowLateJoin) throws IOException {
         createExam(new ExamCreateRequest(name, roomCode, minutes, questionCount, shuffle, shuffle, allowLateJoin, null, null,
-                null, null, null));
+                null, null, null, null, null, null));
     }
 
     public void listQuestions(String keyword, String topic) throws IOException {

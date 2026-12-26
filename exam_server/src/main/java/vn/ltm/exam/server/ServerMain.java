@@ -24,6 +24,8 @@ import vn.ltm.exam.server.net.WebGateway;
 import vn.ltm.exam.common.protocol.MessageType;
 import vn.ltm.exam.server.service.ImportService;
 import vn.ltm.exam.server.room.ExamRoomManager;
+import vn.ltm.exam.server.security.LoginGuard;
+import vn.ltm.exam.server.security.PasswordHasher;
 import vn.ltm.exam.server.service.AccountService;
 import vn.ltm.exam.server.service.AuthService;
 import vn.ltm.exam.server.service.ExamService;
@@ -57,15 +59,74 @@ public class ServerMain {
             System.exit(1);
             return;
         }
+        if (!checkSecurity(config, new UserDao(db))) {
+            db.close();
+            System.exit(3);
+            return;
+        }
         if (new DataSeeder(db, config.adminPassword(), config.seedDemo()).seedIfEmpty()) {
             Console.OUT.println("[Server] Đã tạo dữ liệu ban đầu"
                     + (config.seedDemo() ? ": admin, giám thị giamthi1, SV001..SV060 (mật khẩu 123456), phòng P101" : ": tài khoản admin"));
         }
-        if (ServerConfig.DEFAULT_ADMIN_PASSWORD.equals(config.adminPassword())) {
-            Console.ERR.println("[Server] CẢNH BÁO: tài khoản admin đang dùng mật khẩu mặc định. "
-                    + "Hãy đặt biến ADMIN_PASSWORD (hoặc admin.password) TRƯỚC lần chạy đầu tiên.");
+        Running server = launch(config, db);
+        Runtime.getRuntime().addShutdownHook(new Thread(server::close, "shutdown"));
+        server.join();
+    }
+
+    /**
+     * Không cho chạy thật với mật khẩu mặc định hoặc không mã hóa. SEED_DEMO=true (chạy thử) thì chỉ cảnh báo.
+     * Đã đặt ADMIN_PASSWORD thì mật khẩu của tài khoản admin luôn theo nó: mỗi lần khởi động, CSDL khác thì đổi lại.
+     */
+    static boolean checkSecurity(ServerConfig config, UserDao users) {
+        List<String> problems = new java.util.ArrayList<>(config.insecurities());
+        var admin = users.findAdmin("admin").orElse(null);
+        boolean defaultAdmin = admin != null
+                && PasswordHasher.verify(ServerConfig.DEFAULT_ADMIN_PASSWORD, admin.salt(), admin.passwordHash());
+        boolean passwordSet = !ServerConfig.DEFAULT_ADMIN_PASSWORD.equals(config.adminPassword());
+        if (admin != null && config.strongAdminPassword()) {
+            if (!PasswordHasher.verify(config.adminPassword(), admin.salt(), admin.passwordHash())) {
+                String salt = PasswordHasher.newSalt();
+                users.updatePassword("admins", admin.id(), PasswordHasher.hash(config.adminPassword(), salt), salt);
+                Console.OUT.println("[Server] Mật khẩu tài khoản admin khác ADMIN_PASSWORD -> đã đặt lại theo ADMIN_PASSWORD");
+            }
+        } else if (passwordSet && !config.strongAdminPassword()) {
+            problems.add("ADMIN_PASSWORD ngắn hơn " + ServerConfig.MIN_ADMIN_PASSWORD
+                    + " ký tự: đặt mật khẩu dài hơn trong .env");
+        } else if (defaultAdmin || (admin == null && !users.hasAdmin() && !config.strongAdminPassword())) {
+            problems.add("Mật khẩu admin là mặc định hoặc ngắn hơn " + ServerConfig.MIN_ADMIN_PASSWORD
+                    + " ký tự: đặt ADMIN_PASSWORD");
+        }
+        var demo = users.findProctor("giamthi1").orElse(null);
+        if (demo != null && !demo.locked() && PasswordHasher.verify("123456", demo.salt(), demo.passwordHash())) {
+            Console.ERR.println("[Server] CẢNH BÁO: CSDL còn tài khoản mẫu giamthi1 và SV001..SV060 (mật khẩu 123456). "
+                    + "Hãy khóa hoặc cấp lại mật khẩu ở tab Tài khoản trước khi thi thật.");
+        }
+        if (problems.isEmpty()) return true;
+        for (String p : problems) Console.ERR.println("[Server] " + (config.seedDemo() ? "CẢNH BÁO: " : "KHÔNG AN TOÀN: ") + p);
+        if (config.seedDemo()) return true;
+        Console.ERR.println("[Server] Dừng lại. Sửa các mục trên trong .env rồi chạy lại (chỉ chạy thử thì đặt SEED_DEMO=true).");
+        return false;
+    }
+
+    /** Server đang chạy; close() dừng mọi thứ (kể cả CSDL). */
+    public record Running(ServerContext ctx, List<ExamServer> servers, WebGateway web, List<Thread> threads) implements AutoCloseable {
+        void join() throws InterruptedException {
+            for (Thread t : threads) t.join();
         }
 
+        @Override
+        public void close() {
+            Console.OUT.println("[Server] Đang tắt...");
+            if (web != null) web.stop();
+            servers.forEach(ExamServer::shutdown);
+            ctx.scheduler().shutdownNow();
+            ctx.logger().close();
+            ctx.db().close();
+        }
+    }
+
+    /** Nối các thành phần rồi mở cổng. Kiểm thử tự động cũng dùng hàm này với CSDL trong bộ nhớ. */
+    static Running launch(ServerConfig config, Database db) {
         // Luồng hẹn giờ dùng chung: kết thúc phòng thi, TIME_SYNC, heartbeat, cập nhật cho giám thị
         AtomicInteger n = new AtomicInteger();
         ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(4, r -> {
@@ -87,12 +148,13 @@ public class ServerMain {
 
         ServerContext ctx = new ServerContext(scheduler, heartbeat, config, db, users, exams, attempts, assignments,
                 logger, sessions, rooms, router);
-        new AuthHandler(ctx, new AuthService(users)).register(router);
+        AuthService auth = new AuthService(users, new LoginGuard());
+        new AuthHandler(ctx, auth).register(router);
         new StudentExamHandler(ctx).register(router);
         new ExamAdminHandler(ctx, new ExamService(exams, series, logger)).register(router);
         QuestionDao questions = new QuestionDao(db);
         QuestionService questionService = new QuestionService(questions, logger);
-        AccountService accountService = new AccountService(users, assignments, exams, logger, sessions);
+        AccountService accountService = new AccountService(users, assignments, exams, logger, sessions, auth);
         new QuestionAdminHandler(questions, questionService).register(router);
         new AccountAdminHandler(accountService, series, logger).register(router);
         ImportService imports = new ImportService(questionService, accountService);
@@ -105,18 +167,10 @@ public class ServerMain {
                 new ExamServer(config, ctx, Role.PROCTOR),
                 new ExamServer(config, ctx, Role.STUDENT));
         WebGateway web = config.webPort() > 0 ? new WebGateway(config, ctx, imports) : null;
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            Console.OUT.println("[Server] Đang tắt...");
-            if (web != null) web.stop();
-            servers.forEach(ExamServer::shutdown);
-            scheduler.shutdownNow();
-            logger.close();
-            db.close();
-        }, "shutdown"));
 
         logger.system("SERVER_START", "db=" + config.dbUrlForLog() + ", cổng admin/giám thị/thí sinh="
                 + config.adminPort() + "/" + config.proctorPort() + "/" + config.studentPort());
-        new RecoveryService(exams, rooms, logger).recover();   // khôi phục phòng thi dở dang (nếu có)
+        new RecoveryService(exams, attempts, rooms, logger).recover();   // khôi phục phòng thi dở dang (nếu có)
         heartbeat.start(scheduler);
         if (web != null) {
             try {
@@ -141,7 +195,7 @@ public class ServerMain {
             t.start();
             return t;
         }).toList();
-        for (Thread t : threads) t.join();
+        return new Running(ctx, servers, web, threads);
     }
 
     /**

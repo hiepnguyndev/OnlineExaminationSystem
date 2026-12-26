@@ -30,7 +30,7 @@ phân quyền) giữ nguyên. Frame tối đa 64 KB. Ở phía server, `WebSocke
 ```json
 {"type":"LOGIN_OK","reqId":"c-1","data":{"role":"STUDENT","username":"SV001","fullName":"Nguyễn Văn A","serverTime":1764636000000}}
 ```
-Lỗi có thể gặp: `INVALID_CREDENTIALS`, `ALREADY_LOGGED_IN`.
+Lỗi có thể gặp: `INVALID_CREDENTIALS`, `ALREADY_LOGGED_IN`, `TOO_MANY_ATTEMPTS` (sai nhiều lần, phải chờ), `ACCOUNT_LOCKED` (chỉ báo khi đúng mật khẩu).
 ```json
 {"type":"ERROR","reqId":"c-1","data":{"code":"ALREADY_LOGGED_IN","message":"Tài khoản đang đăng nhập ở máy khác"}}
 ```
@@ -50,6 +50,9 @@ Client gửi `PING` mỗi **5 giây**. Server cập nhật `lastSeen` khi nhận
 {"type":"LOGOUT","reqId":"c-30","data":{}}
 ```
 Server đóng phiên. Lượt thi (nếu có) **không** bị nộp; thí sinh có thể vào lại.
+
+### PASSWORD_CHANGE (C→S) → PASSWORD_CHANGED | ERROR
+`{"oldPassword":"...","newPassword":"..."}` (mật khẩu mới từ 8 ký tự). Trả `{"resumeToken":"..."}`; mọi mã phiên cũ hết hiệu lực.
 
 ### KICKED (S→C push)
 ```json
@@ -329,3 +332,39 @@ tài khoản chèn thẳng bằng SQL dùng `password_hash='plain:<mật khẩu>
   `MONITOR_SNAPSHOT` kèm `violations` (tối đa 300 sự kiện gần nhất) và liệt kê cả thí sinh đã được phân phòng nhưng chưa vào (offline, `WAITING`).
 - `REVIEW_GET` (C→S, thí sinh sau khi nộp) → `REVIEW_RESULT {examId,examName,correct,wrong,unanswered,total,score,answersRevealed,items:[{no,questionId,content,options,selectedOptionId,correctOptionId,status}]}`.
   `status` ∈ `CORRECT | WRONG | UNANSWERED`. `correctOptionId` chỉ có khi `answersRevealed=true` (phòng đã `ENDED`) để không lộ đáp án cho thí sinh còn đang làm bài.
+
+## 10. Giám sát, điều khiển từng thí sinh, báo cáo
+
+### 10.1. Thí sinh
+| Thông điệp | Hướng | `data` | Ghi chú |
+|---|---|---|---|
+| `JOIN_OK` | S→C | thêm `requireFullscreen`, `requireCamera` | |
+| `FULLSCREEN_EVENT` | C→S | `{"active":false}` | Thoát toàn màn hình kèm mất tiêu điểm chỉ tính **một** lần vi phạm |
+| `CAMERA_STATUS` | C→S | `{"on":true}` | |
+| `CAMERA_RATE` | S→C | `{"intervalMs":4000}` | 0 = chưa ai xem, không gửi ảnh; 4000 = xem cả phòng; 1000 = đang phóng to |
+| `CAMERA_FRAME` | C→S | `{"image":"/9j/..."}` | JPEG Base64, tối đa 60.000 ký tự; server chỉ giữ ảnh mới nhất trong RAM |
+| `CAMERA_ALERT` | C→S | `{"kind":"NO_FACE"}` | `NO_FACE`, `MULTI_FACE`, `LOOK_AWAY`; cùng loại cách nhau ít nhất 10 giây |
+| `SUSPENDED` | S→C | `{"reason":"..."}` | Ngay sau đó là `SUBMIT_OK` |
+
+`REVIEW_RESULT` trước khi phòng kết thúc chỉ có trạng thái `ANSWERED` / `UNANSWERED`: biết câu nào đúng cũng là lộ đáp án cho người còn đang làm.
+
+### 10.2. Giám thị (phòng được phân công) và quản trị
+| Yêu cầu | `data` | Trả lời |
+|---|---|---|
+| `STUDENT_EXTEND` | `examId, studentCode, extraMinutes` | `STUDENT_CONTROLLED` (`EXTENDED`); thí sinh nhận `TIME_SYNC` |
+| `STUDENT_SUSPEND` | `examId, studentCode, reason` | `STUDENT_CONTROLLED` (`SUSPENDED`) |
+| `CAMERA_WATCH` | `examId, on, focus` | Không trả lời; sau đó nhận `CAMERA_SHOTS` mỗi giây nếu có ảnh mới |
+| `EXAM_REGRADE` | `examId` | `EXAM_REGRADED` (`graded`): chấm bù bài còn `IN_PROGRESS` của phòng đã kết thúc |
+| `RESULTS_EXPORT` | `examId` | `RESULTS_FILE` (`fileName`, `base64` của file .xlsx) |
+| `STATS_GET` (chỉ ADMIN) | `examId` | `STATS_RESULT` (phổ điểm, từng câu) |
+
+`StudentProgress` có thêm `awaySeconds`, `level` (0 không, 1 nhẹ, 2 vừa, 3 nặng), `extraMinutes`, `suspended`, `cameraOn`, `cameraAlerts`.
+`EXAM_CREATE` nhận thêm `uniquePapers`, `requireFullscreen` (mặc định `true`), `requireCamera`.
+
+### 10.3. Tài khoản (chỉ ADMIN)
+| Yêu cầu | `data` | Trả lời |
+|---|---|---|
+| `PASSWORD_RESET` | `kind` (`STUDENT`, `PROCTOR`), `usernames` | `PASSWORDS_ISSUED` (`items`: tài khoản kèm mật khẩu mới, chỉ gửi một lần) |
+| `ACCOUNT_LOCK` | `kind, usernames, locked` | `ACCOUNTS_LOCKED`; khóa thì phiên đang mở bị `KICKED` |
+
+`ACCOUNT_SAVED.issuedPassword` và `STUDENT_IMPORT_RESULT.issued` chứa mật khẩu server vừa sinh cho tài khoản mới để trống mật khẩu.

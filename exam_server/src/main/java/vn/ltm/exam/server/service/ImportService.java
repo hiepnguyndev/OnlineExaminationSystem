@@ -33,7 +33,9 @@ public class ImportService {
     /** Kết quả trả về trình duyệt: preview = true thì chưa ghi gì vào CSDL. */
     /** duplicates: số mục bỏ qua vì trùng; note: thông tin thêm cho người dùng (có thể null). */
     public record Report(boolean preview, String kind, int count, int errorCount, List<ImportError> errors,
-                         int duplicates, String note) { }
+                         int duplicates, String note,
+                         /** Mật khẩu sinh cho thí sinh mới; chỉ có ở kind = students. */
+                         List<vn.ltm.exam.common.dto.Dtos.Credential> issued) { }
 
     private record Ticket(long adminId, String admin, long expiresAt) { }
 
@@ -89,11 +91,12 @@ public class ImportService {
                 List<ImportError> errs = r.notFound().stream()
                         .map(c -> new ImportError(0, "Không có tài khoản thí sinh mã " + c)).toList();
                 return new Report(false, "ROSTER", r.added(), errs.size(), errs.stream().limit(MAX_REPORTED).toList(),
-                        r.alreadyInRoom() + r.inOtherRoom().size(), rosterNote(r));
+                        r.alreadyInRoom() + r.inOtherRoom().size(), rosterNote(r), List.of());
             }
             if ("students".equals(kind)) {
                 CsvImportResult r = accounts.importStudents(utf8(data), t.admin());
-                return report(false, "CSV", r.imported(), r.errors(), r.duplicates(), r.note());
+                return new Report(false, "CSV", r.imported(), r.errors().size(),
+                        r.errors().stream().limit(MAX_REPORTED).toList(), r.duplicates(), r.note(), r.issued());
             }
             return importQuestions(t, fileName == null ? "" : fileName.toLowerCase(Locale.ROOT), data, preview);
         } catch (OutOfMemoryError e) {
@@ -156,7 +159,7 @@ public class ImportService {
     }
 
     private static Report report(boolean preview, String kind, int count, List<ImportError> errors, int duplicates, String note) {
-        return new Report(preview, kind, count, errors.size(), errors.stream().limit(MAX_REPORTED).toList(), duplicates, note);
+        return new Report(preview, kind, count, errors.size(), errors.stream().limit(MAX_REPORTED).toList(), duplicates, note, List.of());
     }
 
     private static String rosterNote(AccountService.RosterImport r) {

@@ -6,6 +6,8 @@ public enum ErrorCode {
     UNAUTHORIZED,         // chưa đăng nhập
     FORBIDDEN,            // sai vai trò (thí sinh gọi lệnh giám thị...)
     INVALID_CREDENTIALS,  // sai tài khoản / mật khẩu
+    TOO_MANY_ATTEMPTS,    // sai mật khẩu quá nhiều lần, phải chờ
+    ACCOUNT_LOCKED,       // tài khoản bị quản trị khóa
     ALREADY_LOGGED_IN,    // tài khoản đang có phiên khác còn sống
     ROOM_NOT_FOUND,       // mã phòng không tồn tại hoặc chưa mở
     NOT_ASSIGNED,         // thí sinh/giám thị không được phân vào phòng này

@@ -1,11 +1,12 @@
 package vn.ltm.exam.server.handler;
 
+import vn.ltm.exam.common.dto.Dtos.AccountLockRequest;
 import vn.ltm.exam.common.dto.Dtos.AccountSaved;
 import vn.ltm.exam.common.dto.Dtos.CsvImportRequest;
 import vn.ltm.exam.common.dto.Dtos.ExamIdRequest;
+import vn.ltm.exam.common.dto.Dtos.PasswordResetRequest;
 import vn.ltm.exam.common.dto.Dtos.ProctorCreateRequest;
 import vn.ltm.exam.common.dto.Dtos.ProctorDeleteRequest;
-import vn.ltm.exam.common.dto.Dtos.ProctorDto;
 import vn.ltm.exam.common.dto.Dtos.ProctorListResult;
 import vn.ltm.exam.common.dto.Dtos.RoomAssignRequest;
 import vn.ltm.exam.common.dto.Dtos.SeriesCreateRequest;
@@ -53,6 +54,17 @@ public class AccountAdminHandler {
         router.register(MessageType.STUDENT_DELETE, Access.ADMIN, (client, msg) ->
                 client.send(MessageType.ACCOUNT_DELETED, msg.getReqId(), accounts.deleteStudents(
                         msg.dataAs(StudentDeleteRequest.class).studentCodes(), client.session().username())));
+        router.register(MessageType.PASSWORD_RESET, Access.ADMIN, (client, msg) -> {
+            PasswordResetRequest req = msg.dataAs(PasswordResetRequest.class);
+            client.send(MessageType.PASSWORDS_ISSUED, msg.getReqId(),
+                    accounts.resetPasswords(req.kind(), req.usernames(), client.session().username()));
+        });
+        router.register(MessageType.ACCOUNT_LOCK, Access.ADMIN, (client, msg) -> {
+            AccountLockRequest req = msg.dataAs(AccountLockRequest.class);
+            if (req.locked() == null) throw new ApiException(ErrorCode.BAD_REQUEST, "Thiếu locked");
+            client.send(MessageType.ACCOUNTS_LOCKED, msg.getReqId(),
+                    accounts.setLocked(req.kind(), req.usernames(), req.locked(), client.session().username()));
+        });
         router.register(MessageType.ROOM_ASSIGN_SET, Access.ADMIN, this::assignSet);
         router.register(MessageType.ROOM_ASSIGN_GET, Access.ADMIN, this::assignGet);
     }
@@ -74,8 +86,10 @@ public class AccountAdminHandler {
     }
 
     private void proctorCreate(ClientHandler client, Message msg) {
-        ProctorDto p = accounts.createProctor(msg.dataAs(ProctorCreateRequest.class), client.session().username());
-        client.send(MessageType.ACCOUNT_SAVED, msg.getReqId(), new AccountSaved("PROCTOR", p.username(), "CREATED"));
+        ProctorCreateRequest req = msg.dataAs(ProctorCreateRequest.class);
+        String issued = accounts.createProctor(req, client.session().username());
+        client.send(MessageType.ACCOUNT_SAVED, msg.getReqId(),
+                new AccountSaved("PROCTOR", req.username().trim(), "CREATED", issued));
     }
 
     private void proctorList(ClientHandler client, Message msg) {
@@ -84,9 +98,9 @@ public class AccountAdminHandler {
 
     private void studentCreate(ClientHandler client, Message msg) {
         StudentCreateRequest req = msg.dataAs(StudentCreateRequest.class);
-        String action = accounts.createStudent(req, client.session().username());
+        AccountService.StudentSaved r = accounts.createStudent(req, client.session().username());
         client.send(MessageType.ACCOUNT_SAVED, msg.getReqId(),
-                new AccountSaved("STUDENT", req.studentCode().trim().toUpperCase(), action));
+                new AccountSaved("STUDENT", req.studentCode().trim().toUpperCase(), r.action(), r.issued()));
     }
 
     private void studentList(ClientHandler client, Message msg) {

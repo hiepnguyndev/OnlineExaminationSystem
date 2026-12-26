@@ -18,7 +18,8 @@ class ServerConfigTest {
         assertEquals(1702, c.portOf(Role.PROCTOR));
         assertEquals(2009, c.portOf(Role.STUDENT));
         assertFalse(c.tls());
-        assertTrue(c.seedDemo());
+        assertFalse(c.seedDemo(), "mặc định là chạy thật, không tạo tài khoản mẫu");
+        assertFalse(c.allowPlaintext());
     }
 
     @Test
@@ -50,5 +51,16 @@ class ServerConfigTest {
         assertEquals(9000, ServerConfig.fromSources(new String[0], Map.of("WEB_PORT", "9000")).webPort());
         assertThrows(IllegalArgumentException.class,
                 () -> ServerConfig.fromSources(new String[]{"--web-port", "2009"}, Map.of()));
+    }
+
+    @Test
+    void refusesInsecureSettingsForRealUse() {
+        ServerConfig bad = ServerConfig.fromSources(new String[0], Map.of("DB_PASSWORD", ServerConfig.DEFAULT_DB_PASSWORD));
+        assertEquals(2, bad.insecurities().size(), "mật khẩu CSDL mặc định + không có TLS");
+        assertFalse(ServerConfig.fromSources(new String[0], Map.of("ADMIN_PASSWORD", "admin123")).strongAdminPassword());
+        ServerConfig ok = ServerConfig.fromSources(new String[0],
+                Map.of("DB_PASSWORD", "mot-mat-khau-khac", "ALLOW_PLAINTEXT", "true", "ADMIN_PASSWORD", "du-dai-va-la-2026"));
+        assertTrue(ok.insecurities().isEmpty());
+        assertTrue(ok.strongAdminPassword());
     }
 }

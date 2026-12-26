@@ -20,7 +20,7 @@ import java.util.Optional;
 
 /** Truy vấn tài khoản quản trị, giám thị và thí sinh. */
 public class UserDao {
-    private static final String STUDENT_COLS = "id, student_code, full_name, class_name, password_hash, salt";
+    private static final String STUDENT_COLS = "id, student_code, full_name, class_name, password_hash, salt, is_locked";
 
     /** Thí sinh chuẩn bị ghi CSDL; passwordHash/salt = null nghĩa là giữ mật khẩu cũ (khi cập nhật). */
     public record NewStudent(String studentCode, String fullName, String className, String passwordHash, String salt) { }
@@ -52,13 +52,13 @@ public class UserDao {
     }
 
     public Optional<ProctorRow> findProctor(String username) {
-        String sql = "SELECT id, username, password_hash, salt, full_name FROM proctors WHERE username = ?";
+        String sql = "SELECT id, username, password_hash, salt, full_name, is_locked FROM proctors WHERE username = ?";
         try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, username);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) return Optional.empty();
                 return Optional.of(new ProctorRow(rs.getLong(1), rs.getString(2), rs.getString(3),
-                        rs.getString(4), rs.getString(5)));
+                        rs.getString(4), rs.getString(5), rs.getInt(6) == 1));
             }
         } catch (SQLException e) {
             throw new DataAccessException(e);
@@ -91,6 +91,28 @@ public class UserDao {
         }
     }
 
+    public boolean hasAdmin() {
+        try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM admins");
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() && rs.getInt(1) > 0;
+        } catch (SQLException e) {
+            throw new DataAccessException(e);
+        }
+    }
+
+    /** Khóa / mở khóa. @param table "students" hoặc "proctors" */
+    public void setLocked(String table, long id, boolean locked) {
+        if (!table.equals("students") && !table.equals("proctors")) throw new IllegalArgumentException(table);
+        try (Connection c = db.getConnection();
+             PreparedStatement ps = c.prepareStatement("UPDATE " + table + " SET is_locked = ? WHERE id = ?")) {
+            ps.setInt(1, locked ? 1 : 0);
+            ps.setLong(2, id);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new DataAccessException(e);
+        }
+    }
+
     // ------------------------------------------------------------ giám thị
 
     /** @return id mới; ném DataAccessException (cause SQLException trùng khóa) nếu trùng tên đăng nhập */
@@ -114,12 +136,13 @@ public class UserDao {
     }
 
     public List<ProctorRow> listProctors() {
-        String sql = "SELECT id, username, password_hash, salt, full_name FROM proctors ORDER BY username";
+        String sql = "SELECT id, username, password_hash, salt, full_name, is_locked FROM proctors ORDER BY username";
         try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             List<ProctorRow> list = new ArrayList<>();
             while (rs.next()) {
-                list.add(new ProctorRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)));
+                list.add(new ProctorRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5),
+                        rs.getInt(6) == 1));
             }
             return list;
         } catch (SQLException e) {
@@ -348,6 +371,6 @@ public class UserDao {
 
     private static StudentRow mapStudent(ResultSet rs) throws SQLException {
         return new StudentRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                rs.getString(5), rs.getString(6));
+                rs.getString(5), rs.getString(6), rs.getInt(7) == 1);
     }
 }

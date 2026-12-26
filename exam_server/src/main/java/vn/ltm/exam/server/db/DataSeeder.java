@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * Tạo dữ liệu mẫu khi CSDL còn trống (chưa có giám thị nào):
- *  - Quản trị: admin / (ADMIN_PASSWORD, mặc định admin123)
+ *  - Quản trị: admin / ADMIN_PASSWORD
  *  - Giám thị mẫu: giamthi1 / 123456 – được phân công phòng P101
  *  - 60 thí sinh: SV001..SV060, mật khẩu 123456 – được phân vào phòng P101
  *  - 10 câu hỏi Lập trình mạng

@@ -48,7 +48,11 @@ public class QuestionService {
         return id;
     }
 
-    public void update(QuestionSaveRequest req, String admin) {
+    /**
+     * Câu đã dùng trong phòng ĐÃ KẾT THÚC thì không sửa đè: tạo câu mới thay thế, câu cũ được xóa mềm, nên bài thi cũ
+     * xem lại vẫn đúng như lúc thi. @return id của câu sau khi sửa (khác id cũ nếu tạo câu mới)
+     */
+    public long update(QuestionSaveRequest req, long adminId, String admin) {
         if (req.questionId() == null) throw new ApiException(ErrorCode.BAD_REQUEST, "Thiếu questionId");
         long id = req.questionId();
         QuestionAdminDto old = dao.findById(id)
@@ -58,12 +62,11 @@ public class QuestionService {
         if (dao.usedInExam(id, "OPEN", "RUNNING")) {
             throw new ApiException(ErrorCode.INVALID_STATE, "Câu hỏi đang thuộc kỳ thi đang mở/đang thi, không sửa được");
         }
-        if (q.options().size() != old.options().size() && dao.usedInExam(id)) {
-            throw new ApiException(ErrorCode.VALIDATION_FAILED,
-                    "Câu hỏi đã dùng trong kỳ thi nên không đổi được số phương án (chỉ sửa nội dung)");
-        }
-        dao.update(id, q);
-        logger.log(null, Actor.ADMIN, admin, "QUESTION_UPDATE", "id=" + id, null);
+        long newId = id;
+        if (dao.usedInExam(id, "ENDED")) newId = dao.replace(id, q, adminId);
+        else dao.update(id, q);
+        logger.log(null, Actor.ADMIN, admin, "QUESTION_UPDATE", "id=" + id + (newId == id ? "" : " -> " + newId), null);
+        return newId;
     }
 
     public void delete(Long id, String admin) {

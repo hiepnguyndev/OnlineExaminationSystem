@@ -43,45 +43,70 @@
   #screen-exam { min-height: 100vh; display: flex; flex-direction: column; }
   .topbar { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid var(--line);
             display: flex; align-items: center; gap: 1rem; padding: .6rem 1rem; }
-  .topbar .title { flex: 1; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topbar .title { flex: 1; min-width: 0; line-height: 1.3; }
+  .topbar .title div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #exam-who { font-weight: 700; font-size: 1.1rem; }
+  #exam-title { font-size: .9rem; opacity: .88; }
   .timer { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.25rem; padding: .2rem .7rem; border-radius: 8px; background: #e6f1fa; color: var(--brand); }
   .timer.low { background: #fdecec; color: var(--bad); }
-  .exam-body { flex: 1; display: grid; grid-template-columns: 1fr 260px; gap: 1rem; padding: 1rem; max-width: 1100px; width: 100%; margin: 0 auto; }
-  .q-card { display: flex; flex-direction: column; gap: 1rem; }
+  .exam-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 1.25rem; padding: 1.5rem 1.25rem; max-width: 1240px; width: 100%; margin: 0 auto; }
+  .q-card { display: flex; flex-direction: column; gap: 1.25rem; align-self: start; min-height: 31rem; padding: 1.75rem 2rem; }   /* cao tối thiểu để nút Câu sau đứng yên giữa các câu */
   .q-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
-  .q-no { font-weight: 700; color: var(--brand); }
-  .q-text { font-size: 1.1rem; white-space: pre-wrap; word-break: break-word; }
-  .opt { display: flex; gap: .75rem; align-items: flex-start; padding: .75rem .9rem; border: 1px solid var(--line); border-radius: 10px;
-         cursor: pointer; background: #fff; }
-  .opt:hover { border-color: var(--brand); }
-  .opt.sel { border-color: var(--brand); background: #e6f1fa; }
-  .opt .letter { flex: none; width: 1.7rem; height: 1.7rem; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-weight: 700; font-size: .9rem; }
+  .q-no { font-weight: 700; color: var(--brand); font-size: 1.1rem; }
+  .q-text { font-size: 1.4rem; line-height: 1.45; font-weight: 600; white-space: pre-wrap; word-break: break-word; }
+  #q-opts { display: grid; gap: .75rem; }
+  .opt { display: flex; gap: .9rem; align-items: center; width: 100%; padding: .9rem 1.1rem; border: 2px solid var(--line); border-radius: 12px;
+         text-align: left; font-size: 1.15rem; }
+  .opt:hover:not(:disabled) { border-color: #a9c9e4; }
+  .opt.sel, .opt.sel:hover:not(:disabled) { border-color: var(--brand); background: #e6f1fa; }
+  .opt:focus-visible, .grid button:focus-visible { outline: 3px solid #8cc2ec; outline-offset: 1px; }
+  .opt .letter { flex: none; width: 2.1rem; height: 2.1rem; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-weight: 700; font-size: 1rem; }
   .opt.sel .letter { background: var(--brand); color: #fff; border-color: var(--brand); }
   .opt .txt { white-space: pre-wrap; word-break: break-word; flex: 1; }
-  .nav-row { display: flex; justify-content: space-between; gap: .5rem; }
+  .nav-row { display: flex; justify-content: space-between; gap: .5rem; margin-top: auto; }
+  .nav-row button { padding: .75rem 1.4rem; font-size: 1.05rem; }
   .flag-btn.on { background: #fff6e0; border-color: var(--flag); color: #7a5200; }
-  .palette { align-self: start; position: sticky; top: 4.2rem; }
-  .palette h3 { margin: 0 0 .5rem; font-size: .95rem; }
+  .palette { align-self: start; position: sticky; top: 5.4rem; padding: 1.25rem; }
+  .palette h3 { margin: 0 0 .25rem; font-size: 1.05rem; }
   .grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; }
-  .grid button { padding: .35rem 0; font-size: .9rem; position: relative; }
+  .grid button { padding: .5rem 0; font-size: 1rem; position: relative; }
   .grid button.done { background: #e6f5ec; border-color: #9bd3b2; }
   .grid button.cur { outline: 2px solid var(--brand); }
   .grid button.fl::after { content: ""; position: absolute; top: 2px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--flag); }
-  .grid button.unsaved { border-style: dashed; border-color: var(--warn); }
-  .legend { font-size: .8rem; color: var(--muted); margin-top: .75rem; }
-  .stat { margin: .75rem 0; font-size: .95rem; }
+  .grid button.unsaved { border: 2px dashed var(--warn); background: #fff; }
+  .grid button.unsaved.cur { outline-offset: 2px; }
+  .legend { list-style: none; padding: 0; margin: 1rem 0 0; font-size: .88rem; color: var(--muted); }
+  .legend li { display: flex; align-items: center; gap: .5rem; margin: .3rem 0; }
+  .legend i { width: 1.1rem; height: 1.1rem; border-radius: 5px; border: 1px solid #9bd3b2; background: #e6f5ec; position: relative; }
+  .legend i.f { border-color: var(--line); background: #fff; }
+  .legend i.f::after { content: ""; position: absolute; top: 2px; right: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--flag); }
+  .legend i.u { border: 2px dashed var(--warn); background: #fff; }
+  .stat { margin: 0 0 .75rem; color: var(--muted); }
 
   /* Lớp phủ */
   .overlay { position: fixed; inset: 0; background: rgba(15, 20, 35, .72); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 1rem; }
   .overlay .card { max-width: 420px; text-align: center; }
-  .banner { position: fixed; top: 0; left: 0; right: 0; z-index: 40; background: #fff3cd; color: #664d03; text-align: center; padding: .5rem 1rem; font-weight: 600; }
+  .banner { pointer-events: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 40; background: #fff3cd; color: #664d03; text-align: center; padding: .5rem 1rem; font-weight: 600; }
   .toast { position: fixed; bottom: 1rem; left: 50%; transform: translateX(-50%); background: #1d2433; color: #fff; padding: .6rem 1rem; border-radius: 8px; z-index: 60; max-width: 90vw; }
+
+  /* Che đề khi chưa toàn màn hình */
+  #gate { background: #013f70; z-index: 45; }
+  #gate .card { max-width: 480px; }
+  .ready { list-style: none; padding: 0; text-align: left; margin: 1rem 0 0; }
+  .ready li { margin: .5rem 0; display: flex; align-items: center; gap: .6rem; }
+  .ready li::before { content: ""; width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-size: .85rem; font-weight: 700; color: #fff; }
+  .ready li.on::before { content: "✓"; background: var(--ok); border-color: var(--ok); }
+  .note { font-size: .88rem; color: var(--muted); text-align: left; }
+  .link { border: 0; background: none; color: var(--brand); text-decoration: underline; padding: .4rem; }
+  .row2 { display: flex; gap: .5rem; justify-content: center; margin-top: 1rem; }
+  #cam { position: fixed; right: .75rem; bottom: .75rem; width: 132px; height: 99px; object-fit: cover; transform: scaleX(-1);
+         border: 2px solid #fff; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,.3); z-index: 30; background: #000; }
 
   /* Xem lại bài */
   .review { max-width: 760px; margin: 0 auto; padding: 1rem; }
   .ritem { margin: 1rem 0; }
   .ritem .tag { display: inline-block; font-size: .8rem; font-weight: 700; padding: .05rem .5rem; border-radius: 99px; margin-left: .5rem; }
-  .tag.CORRECT { background: #e6f5ec; color: var(--ok); } .tag.WRONG { background: #fdecec; color: var(--bad); } .tag.UNANSWERED { background: #eee; color: var(--muted); }
+  .tag.CORRECT { background: #e6f5ec; color: var(--ok); } .tag.WRONG { background: #fdecec; color: var(--bad); } .tag.UNANSWERED, .tag.ANSWERED { background: #eee; color: var(--muted); }
   .ropt { padding: .4rem .7rem; border: 1px solid var(--line); border-radius: 8px; margin: .3rem 0; white-space: pre-wrap; }
   .ropt.picked { border-color: var(--brand); background: #e6f1fa; }
   .ropt.right { border-color: var(--ok); background: #e6f5ec; }
@@ -89,8 +114,14 @@
 
   @media (max-width: 760px) {
     .exam-body { grid-template-columns: 1fr; }
-    .palette { position: static; order: -1; }
+    .palette { position: static; }              /* câu hỏi lên trước, bảng số câu ở dưới */
     .grid { grid-template-columns: repeat(8, 1fr); }
+    .exam-body { padding: .75rem; gap: .75rem; }
+    .palette { padding: 1rem; } .palette .legend { display: none; } .stat { margin-bottom: .5rem; }
+    .q-card { padding: 1.1rem; min-height: 0; } .q-text { font-size: 1.2rem; } .opt { font-size: 1.05rem; padding: .75rem .85rem; }
+    .topbar { gap: .6rem; padding: .5rem .75rem; } .topbar button { padding: .5rem .75rem; } #exam-who { font-size: .98rem; }
+    #cam { width: 88px; height: 66px; }
+    #screen-exam { padding-bottom: 90px; }      /* chừa chỗ để khung camera không che nút Câu sau */
   }
 
   /* Chủ đề xanh – trắng theo logo */
@@ -131,6 +162,7 @@
     <p id="room-status">Đang tìm phòng thi của bạn…</p>
     <button class="primary full" id="room-btn" type="submit">Kiểm tra lại</button>
     <button class="full" type="button" id="logout-btn1">Đăng xuất</button>
+    <button class="link" type="button" id="pw-btn">Đổi mật khẩu</button>
   </form>
 </section>
 
@@ -141,13 +173,21 @@
     <div class="muted" id="wait-info"></div>
     <div class="spinner"></div>
     <p><b>Đã vào phòng thi.</b><br>Vui lòng chờ giám thị bắt đầu. Đề sẽ tự hiện, không cần tải lại trang.</p>
+    <div id="ready-box" class="hidden">
+      <ul class="ready">
+        <li id="ready-full-li"></li>
+        <li id="ready-cam-li"></li>
+      </ul>
+      <button class="primary full" id="ready-btn">Sẵn sàng</button>
+      <p class="note" id="ready-note"></p>
+    </div>
   </div>
 </section>
 
 <!-- 4. Làm bài -->
 <section id="screen-exam" class="hidden">
   <div class="topbar">
-    <div class="title" id="exam-title"></div>
+    <div class="title"><div id="exam-who"></div><div id="exam-title"></div></div>
     <div class="timer" id="timer">--:--</div>
     <button class="primary" id="submit-btn">Nộp bài</button>
   </div>
@@ -166,9 +206,9 @@
     </div>
     <aside class="card palette">
       <h3>Danh sách câu hỏi</h3>
-      <div class="grid" id="grid"></div>
       <div class="stat" id="stat"></div>
-      <div class="legend">Ô xanh: đã trả lời · chấm vàng: đã đánh dấu · viền đứt: chưa lưu lên máy chủ</div>
+      <div class="grid" id="grid"></div>
+      <ul class="legend"><li><i></i>Đã trả lời</li><li><i class="f"></i>Đánh dấu xem lại</li><li><i class="u"></i>Chưa lưu lên máy chủ</li></ul>
     </aside>
   </div>
 </section>
@@ -181,6 +221,7 @@
     <p class="big" id="res-score"></p>
     <div id="res-detail"></div>
     <button class="primary full" id="review-btn">Xem chi tiết bài làm</button>
+    <button class="full hidden" id="next-room-btn">Kiểm tra phòng thi mới</button>
     <button class="full" id="logout-btn2">Đăng xuất</button>
     <div class="msg" id="res-msg"></div>
   </div>
@@ -199,6 +240,28 @@
   </div>
 </section>
 
+<!-- Che đề: hiện khi phòng thi bắt buộc toàn màn hình mà thí sinh chưa vào hoặc vừa thoát -->
+<div class="overlay hidden" id="gate"><div class="card">
+  <h1 id="gate-title"></h1><p id="gate-text"></p>
+  <button class="primary full" id="gate-btn">Vào toàn màn hình để làm bài</button>
+  <button class="link hidden" id="gate-skip">Máy không có camera, vẫn tiếp tục (giám thị sẽ được báo)</button>
+  <div class="msg" id="gate-msg"></div>
+</div></div>
+<video id="cam" class="hidden" muted playsinline aria-label="Hình ảnh camera của bạn"></video>
+
+<div class="overlay hidden" id="pw-overlay"><form class="card" id="pw-form" style="text-align:left">
+  <h1>Đổi mật khẩu</h1>
+  <label for="pw-old">Mật khẩu hiện tại</label><input type="password" id="pw-old" autocomplete="current-password" required>
+  <label for="pw-new">Mật khẩu mới (ít nhất 8 ký tự)</label><input type="password" id="pw-new" autocomplete="new-password" minlength="8" maxlength="100" required>
+  <label for="pw-new2">Nhập lại mật khẩu mới</label><input type="password" id="pw-new2" autocomplete="new-password" required>
+  <div class="msg" id="pw-msg"></div>
+  <div class="row2"><button type="button" id="pw-cancel">Hủy</button><button class="primary">Đổi mật khẩu</button></div>
+</form></div>
+
+<div class="overlay hidden" id="ask" role="dialog" aria-modal="true"><div class="card">
+  <h1 id="ask-title"></h1><p id="ask-text"></p>
+  <div class="row2"><button id="ask-no"></button><button class="primary" id="ask-yes"></button></div>
+</div></div>
 <div class="banner hidden" id="banner"></div>
 <div class="overlay hidden" id="overlay"><div class="card"><h1 id="ov-title"></h1><p id="ov-text"></p><button class="primary" id="ov-btn">Đã hiểu</button></div></div>
 <div class="toast hidden" id="toast"></div>
@@ -211,14 +274,17 @@ const WS_URL = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.
 /* ---------------- Trạng thái ---------------- */
 const S = {
   ws: null, reqSeq: 0, pending: {},
-  creds: null,            // {username, password} – chỉ giữ trong bộ nhớ để tự đăng nhập lại khi rớt mạng
+  creds: null,            // {username, password} – chỉ giữ trong bộ nhớ, dùng khi mã phiên hết hiệu lực (server khởi động lại)
+  username: '', resumeTries: 0,
   loggedIn: false, fullName: '', roomCode: sessionStorage.getItem('roomCode') || '',
   intentionalClose: false, reconnectTimer: null, pingTimer: null, lastRx: 0,
   clockOffset: 0,         // serverTime - Date.now()
   endsAt: 0, tickTimer: null,
   examName: '', questions: [], idx: 0,
-  answers: {},            // questionId -> optionId (bản cục bộ)
-  saved: {},              // questionId -> optionId đã được server xác nhận
+  answers: {},            // questionId -> optionId đang hiển thị
+  unsaved: {},            // questionId -> optionId | null (bỏ chọn): server CHƯA xác nhận; giữ cả trong sessionStorage để F5 không mất
+  draftKey: '', examId: 0,
+  needFull: false, needCam: false, wasFull: false, camSkipped: false, past: false, suspended: '',
   flagged: new Set(),
   submitted: false, lastResult: null, inExam: false, screen: '',
 };
@@ -243,6 +309,22 @@ function overlay(title, text, btnText, onClose) {
   $('overlay').classList.remove('hidden');
   $('ov-btn').onclick = () => { $('overlay').classList.add('hidden'); if (onClose) onClose(); };
 }
+/* Hỏi có/không ngay trong trang. KHÔNG dùng confirm()/alert(): hộp thoại của trình duyệt làm thoát toàn màn hình. */
+function ask(title, text, yes, no) {
+  $('ask-title').textContent = title; $('ask-text').textContent = text;
+  $('ask-yes').textContent = yes; $('ask-no').textContent = no || 'Quay lại';
+  $('ask').classList.remove('hidden'); $('ask-no').focus();
+  return new Promise(resolve => {
+    const done = v => { $('ask').classList.add('hidden'); resolve(v); };
+    $('ask-yes').onclick = () => done(true); $('ask-no').onclick = () => done(false);
+  });
+}
+const store = {
+  get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { v ? sessionStorage.setItem(k, v) : sessionStorage.removeItem(k); } catch (e) { } },
+};
+/* Mã phiên theo từng tab: F5 vào lại được, đóng tab là mất; KHÔNG lưu mật khẩu */
+const TOKEN = 'exam-resume-STUDENT';
 const pad = n => String(n).padStart(2, '0');
 function fmt(ms) { const s = Math.max(0, Math.floor(ms / 1000)); return pad(Math.floor(s / 3600)) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); }
 const serverNow = () => Date.now() + S.clockOffset;
@@ -257,7 +339,7 @@ function connect() {
     if (S.ws !== ws) return;
     S.lastRx = Date.now();
     startPing();            // server ngắt kết nối im lặng quá 15 giây, kể cả khi chưa đăng nhập
-    if (S.creds) doLogin(); // đã bấm đăng nhập, hoặc tự đăng nhập lại sau khi rớt mạng
+    if (store.get(TOKEN)) doResume(); else if (S.creds) doLogin();
   };
   ws.onmessage = ev => {
     if (S.ws !== ws) return;
@@ -270,9 +352,9 @@ function connect() {
 }
 function onDisconnected() {
   clearInterval(S.pingTimer);
-  S.ws = null; S.loggedIn = false;
+  S.ws = null; S.loggedIn = false; S.pending = {};
   if (S.intentionalClose) return;
-  if (S.creds) banner('Mất kết nối tới máy chủ – đang kết nối lại… Bài làm của bạn vẫn được giữ.');
+  if (S.username) banner('Mất kết nối tới máy chủ – đang kết nối lại… Bài làm của bạn vẫn được giữ.');
   else if (S.screen === 'login') showMsg('login-msg', 'Không kết nối được tới máy chủ. Đang thử lại…');
   S.reconnectTimer = setTimeout(connect, 2000);
 }
@@ -294,20 +376,39 @@ function startPing() {
 /* ---------------- Đăng nhập / vào phòng ---------------- */
 function doLogin() {
   send('LOGIN', { role: 'STUDENT', username: S.creds.username, password: S.creds.password }, (type, data) => {
-    if (type === 'LOGIN_OK') {
-      S.loggedIn = true; S.fullName = data.fullName || data.username; syncClock(data.serverTime);
-      banner('');
-      $('who').textContent = S.fullName;
-      if (S.roomCode) joinRoom(S.roomCode, true); else findRoom();
-    } else if (data.code === 'ALREADY_LOGGED_IN' && S.inExam) {
+    if (type === 'LOGIN_OK') onLoggedIn(data);
+    else if (data.code === 'ALREADY_LOGGED_IN' && S.username) {
       // phiên cũ trên máy chủ chưa kịp hết hạn (tối đa ~15 giây) – thử lại
       setTimeout(() => { if (S.ws) S.ws.close(); }, 3000);
     } else {
-      S.creds = null;
+      S.creds = null; S.username = '';
       showMsg('login-msg', data.message || 'Đăng nhập thất bại');
       $('login-btn').disabled = false;
       show('login');
     }
+  });
+}
+function onLoggedIn(d) {
+  S.loggedIn = true; S.username = d.username; S.fullName = d.fullName || d.username; S.resumeTries = 0; syncClock(d.serverTime);
+  if (d.resumeToken) store.set(TOKEN, d.resumeToken);
+  $('password').value = ''; $('login-btn').disabled = false;
+  banner('');
+  $('who').textContent = S.fullName;
+  if (S.submitted) return;                         // đang xem kết quả thì đứng yên
+  if (S.roomCode) joinRoom(S.roomCode, true); else findRoom();
+}
+function doResume() {
+  send('RESUME', { role: 'STUDENT', token: store.get(TOKEN) }, (type, data) => {
+    if (type === 'LOGIN_OK') { onLoggedIn(data); return; }
+    if (data.code === 'ALREADY_LOGGED_IN' && ++S.resumeTries <= 10) {
+      setTimeout(() => { if (S.ws && S.ws.readyState === 1 && !S.loggedIn) doResume(); }, 2000);   // kết nối cũ chưa kịp hết hạn
+      return;
+    }
+    S.resumeTries = 0; store.set(TOKEN, null);
+    if (S.creds) { doLogin(); return; }            // server vừa khởi động lại nên quên mã phiên
+    S.username = ''; S.inExam = false; stopTick(); updateGate(); banner('');
+    showMsg('login-msg', (data.message || 'Hãy đăng nhập lại') + (Object.keys(S.unsaved).length ? '. Đáp án chưa lưu vẫn được giữ trên máy này.' : ''));
+    $('login-btn').disabled = false; show('login');
   });
 }
 $('login-form').onsubmit = e => {
@@ -333,12 +434,16 @@ function joinRoom(code, auto) {
     if (type === 'JOIN_OK') {
       code = data.roomCode || code;
       S.roomCode = code; sessionStorage.setItem('roomCode', code);
-      S.examName = data.examName;
+      S.examName = data.examName; S.submitted = false; S.past = false;
+      S.needFull = !!data.requireFullscreen && canFullscreen(); S.needCam = !!data.requireCamera;
+      renderReady();
+      if (S.camera && S.camera.on) send('CAMERA_STATUS', { on: true });
       $('wait-name').textContent = data.examName;
       $('wait-info').textContent = 'Thời gian làm bài: ' + data.durationMinutes + ' phút · ' + data.questionCount + ' câu';
       if (data.status === 'OPEN' || data.status === 'DRAFT') show('wait');
       // RUNNING: server gửi tiếp EXAM_STARTED ngay sau JOIN_OK
     } else {
+      if (data.code === 'ALREADY_SUBMITTED') { showPast(data.message); return; }
       if (S.submitted) return;   // đã nộp bài: không đẩy người dùng ra khỏi màn hình kết quả
       if (auto) { S.roomCode = ''; sessionStorage.removeItem('roomCode'); findRoom(); return; }   // phòng cũ không vào được nữa: tìm lại
       $('room-status').textContent = data.message || 'Không vào được phòng thi';
@@ -353,13 +458,94 @@ $('room-form').onsubmit = e => {
   findRoom();
 };
 function logout() {
-  S.intentionalClose = true; S.creds = null; S.roomCode = ''; sessionStorage.removeItem('roomCode');
+  S.intentionalClose = true; S.creds = null; S.roomCode = ''; sessionStorage.removeItem('roomCode'); store.set(TOKEN, null);
   S.inExam = false; stopTick(); banner('');
   send('LOGOUT'); if (S.ws) S.ws.close();
   setTimeout(() => location.reload(), 150);
 }
 $('logout-btn1').onclick = logout;
 $('logout-btn2').onclick = logout;
+$('pw-btn').onclick = () => { showMsg('pw-msg', ''); $('pw-form').reset(); $('pw-overlay').classList.remove('hidden'); $('pw-old').focus(); };
+$('pw-cancel').onclick = () => $('pw-overlay').classList.add('hidden');
+$('pw-form').onsubmit = e => {
+  e.preventDefault();
+  if ($('pw-new').value !== $('pw-new2').value) { showMsg('pw-msg', 'Hai lần nhập mật khẩu mới không giống nhau'); return; }
+  const next = $('pw-new').value;
+  send('PASSWORD_CHANGE', { oldPassword: $('pw-old').value, newPassword: next }, (type, d) => {
+    if (type !== 'PASSWORD_CHANGED') { showMsg('pw-msg', d.message || 'Không đổi được mật khẩu'); return; }
+    store.set(TOKEN, d.resumeToken); if (S.creds) S.creds.password = next;
+    $('pw-overlay').classList.add('hidden'); toast('Đã đổi mật khẩu');
+  });
+};
+
+/* ---------------- Toàn màn hình + camera ---------------- */
+/* iPhone không cho trang web vào toàn màn hình: không chặn thí sinh, chỉ còn dựa vào phát hiện rời màn hình */
+const canFullscreen = () => !!document.fullscreenEnabled;
+/* Tính cả F11: khi đó fullscreenElement vẫn null nhưng display-mode là fullscreen */
+const isFull = () => !!document.fullscreenElement || matchMedia('(display-mode: fullscreen)').matches;
+async function enterFull() {
+  if (isFull()) return true;
+  try {
+    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['Escape']).catch(() => {});   // phải GIỮ Esc mới thoát, tránh lỡ tay
+    return true;
+  } catch (e) { return false; }
+}
+const camReady = () => !S.needCam || S.camSkipped || (S.camera && S.camera.on);
+async function startCamera() {
+  if (S.camera && S.camera.on) return;
+  if (!S.camera) {
+    const mod = await import('/camera.js');
+    S.camera = new mod.ExamCamera($('cam'), {
+      onStatus: on => { $('cam').classList.toggle('hidden', !on); send('CAMERA_STATUS', { on }); renderReady(); updateGate(); },
+      onAlert: kind => { if (S.inExam) send('CAMERA_ALERT', { kind }); },
+      onFrame: image => send('CAMERA_FRAME', { image }),
+    });
+  }
+  await S.camera.start();
+}
+/* Trình duyệt chỉ cho vào toàn màn hình ngay trong cú bấm chuột, nên xin toàn màn hình TRƯỚC rồi mới hỏi camera */
+async function getReady() {
+  const full = !S.needFull || await enterFull();
+  let error = full ? '' : 'Trình duyệt không cho vào toàn màn hình. Hãy bấm lại hoặc nhấn F11.';
+  if (S.needCam && !camReady()) {
+    try { await startCamera(); } catch (e) { error = e.message; }
+  }
+  renderReady(); updateGate();
+  return error;
+}
+function renderReady() {
+  $('ready-box').classList.toggle('hidden', !S.needFull && !S.needCam);
+  $('ready-full-li').classList.toggle('hidden', !S.needFull); $('ready-cam-li').classList.toggle('hidden', !S.needCam);
+  const mark = (id, on, name) => { $(id).classList.toggle('on', !!on); $(id).textContent = name + (on ? ': đã bật' : ': chưa bật'); };
+  mark('ready-full-li', isFull(), 'Toàn màn hình'); mark('ready-cam-li', S.camera && S.camera.on, 'Camera');
+  const ok = (!S.needFull || isFull()) && camReady();
+  $('ready-btn').disabled = ok; $('ready-btn').textContent = ok ? 'Đã sẵn sàng' : 'Sẵn sàng';
+  $('ready-note').textContent = (S.needFull ? 'Khi làm bài, thoát toàn màn hình hoặc chuyển sang cửa sổ khác sẽ bị che đề và báo cho giám thị. ' : '')
+    + (S.needCam ? 'Giám thị xem được hình camera của bạn trong lúc thi. Hình không được ghi lại hay lưu trữ; khuôn mặt được nhận diện ngay trên máy bạn.' : '');
+}
+$('ready-btn').onclick = async () => { const err = await getReady(); if (err) toast(err); };
+$('gate-btn').onclick = async () => { const err = await getReady(); showMsg('gate-msg', err); if (err && S.needCam) $('gate-skip').classList.remove('hidden'); };
+$('gate-skip').onclick = () => { S.camSkipped = true; showMsg('gate-msg', ''); send('CAMERA_STATUS', { on: false }); updateGate(); };
+function updateGate() {
+  const full = !S.needFull || isFull(), closed = S.inExam && !(full && camReady());
+  if (!closed) showMsg('gate-msg', '');
+  $('gate').classList.toggle('hidden', !closed);
+  $('screen-exam').inert = closed;                 // không bấm hay Tab được vào đề phía sau
+  if (!closed) return;
+  $('gate-title').textContent = !full && S.wasFull ? 'Bạn đã thoát toàn màn hình' : 'Bài thi đã bắt đầu';
+  $('gate-text').textContent = !full ? (S.wasFull ? 'Đề được che lại và giám thị đã được báo. Thời gian vẫn đang chạy.' : 'Vào toàn màn hình để hiện đề. Thời gian đang chạy.')
+    : 'Phòng thi này cần bật camera để hiện đề. Thời gian đang chạy.';
+  $('gate-btn').textContent = !full ? 'Vào toàn màn hình để làm bài' : 'Bật camera';
+}
+function onFullChange() {
+  renderReady(); updateGate();
+  if (!S.inExam || !S.needFull) return;
+  if (isFull()) { S.wasFull = true; send('FULLSCREEN_EVENT', { active: true }); }
+  else if (S.wasFull) send('FULLSCREEN_EVENT', { active: false });      // chưa vào lần nào thì đề vẫn đang che, không tính vi phạm
+}
+document.addEventListener('fullscreenchange', onFullChange);
+matchMedia('(display-mode: fullscreen)').addEventListener('change', onFullChange);
 
 /* ---------------- Xử lý thông điệp từ server ---------------- */
 function handle(msg) {
@@ -372,10 +558,15 @@ function handle(msg) {
     case 'TIME_SYNC': syncClock(data.serverTime); S.endsAt = data.endsAt; if (data.reason === 'EXTENDED') toast('Giám thị đã gia hạn thời gian làm bài.'); break;
     case 'EXAM_ENDED': if (!S.submitted) toast(data.reason === 'TIME_UP' ? 'Đã hết giờ làm bài.' : 'Giám thị đã kết thúc kỳ thi.'); break;
     case 'SUBMIT_OK': onSubmitted(data); break;
-    case 'WARNING': overlay('⚠ Cảnh báo', data.message || 'Bạn đã rời khỏi màn hình làm bài. Vi phạm này được ghi nhận (lần ' + data.count + ').', 'Quay lại làm bài'); break;
+    case 'SUSPENDED': S.suspended = data.reason || 'Vi phạm quy chế thi'; break;    // SUBMIT_OK đến ngay sau đó
+    case 'CAMERA_RATE': if (S.camera) S.camera.setRate(data.intervalMs); break;
+    case 'WARNING':
+      // Lớp che đề đã nói rõ rồi thì không chồng thêm một hộp thoại phải bấm tắt
+      if (!$('gate').classList.contains('hidden')) { showMsg('gate-msg', data.message || 'Vi phạm này được ghi nhận (lần ' + data.count + ').'); break; }
+      overlay('⚠ Cảnh báo', data.message || 'Bạn đã rời khỏi màn hình làm bài. Vi phạm này được ghi nhận (lần ' + data.count + ').', 'Quay lại làm bài'); break;
     case 'KICKED':
       if (data.reason === 'HEARTBEAT_TIMEOUT') { if (S.ws) S.ws.close(); break; }   // tự kết nối lại, giữ nguyên bài làm
-      S.intentionalClose = true; S.creds = null; stopTick(); banner('');
+      S.intentionalClose = true; S.creds = null; store.set(TOKEN, null); S.inExam = false; stopTick(); updateGate(); banner('');
       overlay('Đã bị ngắt kết nối', data.message || data.reason || '', 'Về trang đăng nhập', () => location.reload());
       break;
     case 'ERROR': if (!reqId) toast(data.message || 'Lỗi'); break;
@@ -386,21 +577,24 @@ function handle(msg) {
 function onExamStarted(d) {
   syncClock(d.serverTime); S.endsAt = d.endsAt;
   S.questions = d.questions || [];
-  S.saved = {};
-  for (const [q, o] of Object.entries(d.answers || {})) S.saved[q] = o;
-  // Giữ lại đáp án cục bộ chưa được lưu (rớt mạng giữa chừng) rồi gửi lại
-  const resend = [];
-  for (const [q, o] of Object.entries(S.answers)) {
-    if (S.saved[q] !== o && S.questions.some(x => String(x.questionId) === q)) resend.push([q, o]);
+  // Bản server đã lưu + các thay đổi server chưa xác nhận (rớt mạng hoặc F5 giữa chừng), rồi gửi lại phần chưa lưu
+  const key = 'draft:' + S.username + ':' + d.examId;
+  if (S.draftKey !== key) { S.draftKey = key; try { S.unsaved = JSON.parse(store.get(key)) || {}; } catch (e) { S.unsaved = {}; } }
+  S.answers = Object.assign({}, d.answers);
+  for (const [q, o] of Object.entries(S.unsaved)) {
+    if (!S.questions.some(x => String(x.questionId) === q)) delete S.unsaved[q];
+    else if (o === null) delete S.answers[q]; else S.answers[q] = o;
   }
-  S.answers = Object.assign({}, S.saved);
-  resend.forEach(([q, o]) => { S.answers[q] = o; });
   S.flagged = new Set((d.flagged || []).map(String));
-  S.submitted = false; S.inExam = true;
+  S.submitted = false; S.inExam = true; S.examId = d.examId; S.suspended = '';
+  if (isFull()) S.wasFull = true;
+  // Vừa nối lại mà vẫn đang ở ngoài màn hình thi: báo lại, vì server đã xóa trạng thái cũ khi mất kết nối
+  if (S.needFull && S.wasFull && !isFull()) send('FULLSCREEN_EVENT', { active: false });
+  focused = !document.hidden; if (!focused) send('FOCUS_EVENT', { focused: false });
   if (S.idx >= S.questions.length) S.idx = 0;
-  $('exam-title').textContent = S.examName;
-  show('exam'); render(); startTick();
-  resend.forEach(([q, o]) => sendAnswer(+q, o));
+  $('exam-title').textContent = S.examName; $('exam-who').textContent = S.username + ' · ' + S.fullName;
+  show('exam'); updateGate(); render(); startTick();
+  resendUnsaved();
 }
 function render() {
   const q = S.questions[S.idx]; if (!q) return;
@@ -409,12 +603,12 @@ function render() {
   $('q-text').textContent = q.content;
   const box = $('q-opts'); box.textContent = '';
   q.options.forEach((o, i) => {
-    const div = document.createElement('div');
-    div.className = 'opt' + (S.answers[qid] === o.optionId ? ' sel' : '');
-    const l = document.createElement('div'); l.className = 'letter'; l.textContent = String.fromCharCode(65 + i);
-    const t = document.createElement('div'); t.className = 'txt'; t.textContent = o.content;
+    const div = document.createElement('button'); div.type = 'button';
+    div.className = 'opt' + (S.answers[qid] === o.optionId ? ' sel' : ''); div.setAttribute('aria-pressed', S.answers[qid] === o.optionId);
+    const l = document.createElement('span'); l.className = 'letter'; l.textContent = String.fromCharCode(65 + i);
+    const t = document.createElement('span'); t.className = 'txt'; t.textContent = o.content;
     div.append(l, t);
-    div.onclick = () => choose(q, o.optionId);
+    div.onclick = () => { choose(q, o.optionId); box.children[i].focus({ preventScroll: true }); };   // vẽ lại xong vẫn giữ chỗ cho người dùng bàn phím
     box.appendChild(div);
   });
   const fl = S.flagged.has(qid);
@@ -432,7 +626,7 @@ function renderGrid() {
     const b = document.createElement('button');
     b.textContent = i + 1;
     if (S.answers[id] != null) { b.classList.add('done'); done++; }
-    if (S.saved[id] !== S.answers[id]) b.classList.add('unsaved');
+    if (id in S.unsaved) b.classList.add('unsaved');
     if (S.flagged.has(id)) b.classList.add('fl');
     if (i === S.idx) b.classList.add('cur');
     b.onclick = () => { S.idx = i; render(); };
@@ -444,20 +638,26 @@ function choose(q, optionId) {
   const id = String(q.questionId);
   const next = S.answers[id] === optionId ? null : optionId;   // bấm lại để bỏ chọn
   if (next === null) delete S.answers[id]; else S.answers[id] = next;
+  S.unsaved[id] = next; saveDraft();
   render();
   sendAnswer(q.questionId, next);
 }
+const saveDraft = () => store.set(S.draftKey, Object.keys(S.unsaved).length ? JSON.stringify(S.unsaved) : null);
+const resendUnsaved = () => Object.entries(S.unsaved).forEach(([q, o]) => sendAnswer(+q, o));
 function sendAnswer(qid, optionId) {
   const id = String(qid);
   send('ANSWER', { questionId: qid, optionId }, (type, data) => {
     if (type === 'ANSWER_ACK') {
-      if (data.optionId == null) delete S.saved[id]; else S.saved[id] = data.optionId;
+      // chỉ coi là đã lưu khi server xác nhận ĐÚNG lựa chọn mới nhất (thí sinh có thể đã đổi tiếp)
+      if (id in S.unsaved && (S.unsaved[id] ?? null) === (data.optionId ?? null)) { delete S.unsaved[id]; saveDraft(); }
       if (S.inExam) renderGrid();
     } else {
       toast(data.message || 'Không lưu được đáp án');
     }
   });
 }
+/* Lưu lỗi (vd. CSDL trục trặc) thì tự gửi lại; server bỏ qua đáp án trùng nên gửi thừa không tốn gì */
+setInterval(() => { if (S.inExam && S.loggedIn) resendUnsaved(); }, 5000);
 $('prev-btn').onclick = () => { if (S.idx > 0) { S.idx--; render(); } };
 $('next-btn').onclick = () => { if (S.idx < S.questions.length - 1) { S.idx++; render(); } };
 $('flag-btn').onclick = () => {
@@ -468,7 +668,7 @@ $('flag-btn').onclick = () => {
   send('FLAG', { questionId: q.questionId, flagged: on }, (type, data) => { if (type === 'ERROR') toast(data.message); });
 };
 document.addEventListener('keydown', e => {
-  if (S.screen !== 'exam' || !$('overlay').classList.contains('hidden')) return;
+  if (S.screen !== 'exam' || !$('overlay').classList.contains('hidden') || !$('ask').classList.contains('hidden') || !$('gate').classList.contains('hidden')) return;
   if (e.key === 'ArrowLeft') $('prev-btn').click();
   else if (e.key === 'ArrowRight') $('next-btn').click();
 });
@@ -483,23 +683,68 @@ function tick() {
 }
 
 /* Nộp bài */
-$('submit-btn').onclick = () => {
-  const total = S.questions.length, done = Object.keys(S.answers).length;
-  const blank = total - done;
-  const text = blank > 0 ? 'Bạn còn ' + blank + ' câu chưa trả lời. Vẫn nộp bài?' : 'Bạn đã trả lời hết các câu. Nộp bài ngay?';
-  if (!confirm(text)) return;
+$('submit-btn').onclick = async () => {
+  const blank = S.questions.length - Object.keys(S.answers).length;
+  if (!await ask('Nộp bài?', blank > 0 ? 'Bạn còn ' + blank + ' câu chưa trả lời. Nộp rồi thì không sửa được nữa.'
+      : 'Bạn đã trả lời hết các câu. Nộp rồi thì không sửa được nữa.', 'Nộp bài', 'Làm tiếp')) return;
+  if (!S.inExam) return;                           // hết giờ trong lúc đang hỏi
   $('submit-btn').disabled = true;
-  send('SUBMIT', {}, (type, data) => {
+  // Server chấm theo đáp án ĐÃ LƯU, nên còn đáp án chưa lưu mà nộp là mất điểm
+  if (!await allSaved(8000)) {
+    $('submit-btn').disabled = false;
+    if (S.inExam) overlay('Chưa nộp được bài', 'Còn ' + Object.keys(S.unsaved).length + ' đáp án chưa lưu lên máy chủ (ô viền đứt). '
+      + 'Hãy kiểm tra mạng, đợi các ô hết viền đứt rồi nộp lại. Hết giờ thì máy chủ tự nộp các đáp án đã lưu.', 'Quay lại làm bài');
+    return;
+  }
+  const sent = send('SUBMIT', {}, (type, data) => {
     $('submit-btn').disabled = false;
     if (type === 'SUBMIT_OK') onSubmitted(data); else toast(data.message || 'Không nộp được bài');
   });
+  if (!sent) $('submit-btn').disabled = false;
 };
+async function allSaved(timeoutMs) {
+  const until = Date.now() + timeoutMs;
+  if (S.loggedIn) resendUnsaved();
+  while (S.inExam && (Object.keys(S.unsaved).length || !S.loggedIn)) {
+    if (Date.now() > until) return false;
+    await new Promise(r => setTimeout(r, 150));
+  }
+  return S.inExam;
+}
+/* Rời chế độ thi: tắt camera, thoát toàn màn hình, bỏ các lớp che */
+function leaveExam() {
+  S.inExam = false; S.wasFull = false; stopTick(); updateGate(); $('submit-btn').disabled = false;
+  ['ask', 'overlay'].forEach(id => $(id).classList.add('hidden'));
+  S.unsaved = {}; if (S.draftKey) store.set(S.draftKey, null); S.draftKey = '';
+  if (S.camera) S.camera.stop();
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+/* Đăng nhập lại sau khi đã nộp: lấy kết quả từ server */
+function showPast(message) {
+  send('REVIEW_GET', {}, (type, d) => {
+    if (type !== 'REVIEW_RESULT') { $('room-status').textContent = message || ''; show('room'); return; }
+    leaveExam();
+    S.submitted = true; S.past = true; S.roomCode = ''; store.set('roomCode', null);
+    $('res-title').textContent = 'Bạn đã nộp bài'; $('res-sub').textContent = d.examName + (/đình chỉ/.test(message || '') ? '. ' + message : '');
+    $('res-score').textContent = fmtScore(d.score); $('res-detail').textContent = 'Đúng ' + d.correct + ' / ' + d.total + ' câu';
+    $('next-room-btn').classList.remove('hidden');
+    show('result');
+  });
+}
+const checkNextRoom = () => { if (S.loggedIn) joinRoom('', false); };
+$('next-room-btn').onclick = checkNextRoom;
+/* Ca thi sau mở thì tự chuyển sang, thí sinh không phải bấm gì */
+setInterval(() => { if (S.past && S.screen === 'result') checkNextRoom(); }, 15000);
+const fmtScore = v => Number(v).toFixed(2).replace('.', ',') + ' điểm';
 function onSubmitted(d) {
   if (S.submitted) return;
-  S.submitted = true; S.inExam = false; S.lastResult = d; stopTick(); banner('');
-  $('res-title').textContent = d.auto ? 'Bài đã được nộp tự động' : 'Đã nộp bài';
-  $('res-sub').textContent = S.examName + (d.auto ? ' – hết giờ hoặc giám thị đã kết thúc kỳ thi' : '');
-  $('res-score').textContent = Number(d.score).toFixed(2).replace(/\.?0+$/, '') + ' điểm';
+  leaveExam(); banner('');
+  S.submitted = true; S.past = true; S.lastResult = d;
+  S.roomCode = ''; store.set('roomCode', null);
+  $('next-room-btn').classList.remove('hidden');
+  $('res-title').textContent = S.suspended ? 'Bạn đã bị đình chỉ thi' : d.auto ? 'Bài đã được nộp tự động' : 'Đã nộp bài';
+  $('res-sub').textContent = S.examName + (S.suspended ? '. Lý do: ' + S.suspended : d.auto ? ' – hết giờ hoặc giám thị đã kết thúc kỳ thi' : '');
+  $('res-score').textContent = fmtScore(d.score);
   $('res-detail').textContent = 'Đúng ' + d.correctCount + ' / ' + d.totalQuestions + ' câu';
   show('result');
 }
@@ -509,15 +754,15 @@ $('review-btn').onclick = () => {
   showMsg('res-msg', '');
   send('REVIEW_GET', {}, (type, d) => {
     if (type !== 'REVIEW_RESULT') { showMsg('res-msg', d.message || 'Không xem được chi tiết'); return; }
-    $('rv-summary').textContent = d.examName + ' · Đúng ' + d.correct + ' · Sai ' + d.wrong + ' · Bỏ trống ' + d.unanswered + ' · Điểm ' + d.score;
-    $('rv-note').textContent = d.answersRevealed ? '' : 'Đáp án đúng sẽ hiện sau khi cả phòng thi kết thúc. Hiện chỉ thấy câu bạn đúng hay sai.';
+    $('rv-summary').textContent = d.examName + ' · Đúng ' + d.correct + ' · Sai ' + d.wrong + ' · Bỏ trống ' + d.unanswered + ' · ' + fmtScore(d.score);
+    $('rv-note').textContent = d.answersRevealed ? '' : 'Đúng/sai từng câu và đáp án sẽ hiện sau khi cả phòng thi kết thúc.';
     const box = $('rv-items'); box.textContent = '';
     d.items.forEach(it => {
       const c = document.createElement('div'); c.className = 'card ritem';
       const h = document.createElement('div');
       const b = document.createElement('b'); b.textContent = 'Câu ' + it.no;
       const tag = document.createElement('span'); tag.className = 'tag ' + it.status;
-      tag.textContent = { CORRECT: 'Đúng', WRONG: 'Sai', UNANSWERED: 'Bỏ trống' }[it.status] || it.status;
+      tag.textContent = { CORRECT: 'Đúng', WRONG: 'Sai', UNANSWERED: 'Bỏ trống', ANSWERED: 'Đã trả lời' }[it.status] || it.status;
       h.append(b, tag);
       const q = document.createElement('div'); q.style.cssText = 'white-space:pre-wrap;margin:.4rem 0'; q.textContent = it.content;
       c.append(h, q);
@@ -551,7 +796,8 @@ window.addEventListener('beforeunload', e => { if (S.inExam) { e.preventDefault(
 
 /* ---------------- Khởi động ---------------- */
 show('login');
-$('username').focus();
+if (store.get(TOKEN)) { $('login-btn').disabled = true; showMsg('login-msg', 'Đang vào lại phiên đăng nhập…'); }
+else $('username').focus();
 connect();
 </script>
 </body>

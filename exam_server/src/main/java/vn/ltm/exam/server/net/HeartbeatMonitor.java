@@ -15,6 +15,8 @@ import java.util.concurrent.TimeUnit;
 public class HeartbeatMonitor {
     public static final long CHECK_PERIOD_MS = 5_000;
     public static final long TIMEOUT_MS = 15_000;
+    /** Kết nối chưa đăng nhập chỉ được giữ chỗ bấy lâu (chỉ gửi PING mãi thì chiếm hết 300 chỗ của thí sinh). */
+    public static final long LOGIN_DEADLINE_MS = 120_000;
 
     private final Set<ClientHandler> connections = ConcurrentHashMap.newKeySet();
 
@@ -32,6 +34,8 @@ public class HeartbeatMonitor {
             for (ClientHandler h : connections) {
                 if (now - h.lastSeen() > TIMEOUT_MS) {
                     h.kick("HEARTBEAT_TIMEOUT", "Không nhận được tín hiệu quá " + TIMEOUT_MS / 1000 + " giây");
+                } else if (h.session() == null && now - h.connectedAt() > LOGIN_DEADLINE_MS) {
+                    h.close();           // trang đăng nhập tự kết nối lại khi người dùng bấm Đăng nhập
                 }
             }
         } catch (RuntimeException e) {

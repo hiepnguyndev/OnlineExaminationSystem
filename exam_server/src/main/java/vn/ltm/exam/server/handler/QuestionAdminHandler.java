@@ -62,8 +62,8 @@ public class QuestionAdminHandler {
 
     private void update(ClientHandler client, Message msg) {
         QuestionSaveRequest req = msg.dataAs(QuestionSaveRequest.class);
-        service.update(req, client.session().username());
-        client.send(MessageType.QUESTION_SAVED, msg.getReqId(), new QuestionSaved(req.questionId(), "UPDATED"));
+        long id = service.update(req, client.session().userId(), client.session().username());
+        client.send(MessageType.QUESTION_SAVED, msg.getReqId(), new QuestionSaved(id, "UPDATED"));
     }
 
     private void delete(ClientHandler client, Message msg) {

@@ -27,6 +27,7 @@ exam_system/
 ├── docker/entrypoint.sh          # nạp chứng chỉ (nếu có) rồi chạy server
 ├── certs/                        # (tùy chọn) fullchain.pem + privkey.pem để bật TLS trong Docker
 ├── Dockerfile, compose.yml, start.bat, start.sh, stop.bat, .env.example
+├── scripts/backup.sh|.bat        # sao lưu CSDL (giữ 14 bản), scripts/restore.sh khôi phục
 ├── scripts/gen_cert.sh|.bat      # tạo chứng chỉ TLS tự ký (có sẵn 3 tên miền)
 ├── server.properties.example     # cấu hình khi chạy server KHÔNG dùng Docker
 ├── client.properties.example     # cấu hình địa chỉ server + TLS cho máy client
@@ -43,12 +44,31 @@ exam_system/
 
 ## 3. Chạy server bằng Docker (không cần gõ lệnh)
 1. Cài và mở Docker Desktop.
-2. (Tùy chọn) sao chép `.env.example` thành `.env`, đổi `ADMIN_PASSWORD`, `MSSQL_SA_PASSWORD`; đặt `SEED_DEMO=false` khi thi thật.
-3. **Windows: nhấp đúp `start.bat`** (Linux/macOS: `./start.sh`; hoặc trong Docker Desktop chạy compose của thư mục này).
-   Lần đầu mất vài phút (tải SQL Server ~1,5 GB và build server).
-4. Mở tường lửa Windows cho 3 cổng TCP **2203, 1702, 2009** (mạng riêng). Tắt: `stop.bat`.
+2. **Windows: nhấp đúp `start.bat`** (Linux/macOS: `./start.sh`). Lần đầu script tự tạo file `.env` với mật khẩu ngẫu nhiên và in ra mật khẩu `admin`.
+3. Script dừng lại nếu chưa có chứng chỉ TLS. Chọn một trong ba cách rồi chạy lại:
+   - **Thi thật:** đặt chứng chỉ vào `certs/` (mục 3.2). Cần HTTPS thì mới dùng được camera.
+   - **Chỉ trong LAN tin cậy:** đặt `ALLOW_PLAINTEXT=true` và `WEB_HOST_PORT=80` trong `.env`.
+   - **Chạy thử:** đặt `SEED_DEMO=true` và `WEB_HOST_PORT=80` để có sẵn dữ liệu mẫu.
+4. Chờ vài phút ở lần đầu (tải SQL Server ~1,5 GB và build server). Mở tường lửa cho cổng web và 3 cổng TCP **2203, 1702, 2009** (mạng riêng). Tắt: `stop.bat`.
+
+Server **từ chối khởi động** khi còn dùng mật khẩu mặc định của bản cũ, mật khẩu admin ngắn hơn 8 ký tự, hoặc không có TLS mà chưa đặt `ALLOW_PLAINTEXT=true`. Lý do được in trong log.
 
 Dữ liệu nằm trong volume `mssql-data` (giữ lại khi tắt); xóa sạch để làm lại: `docker compose down -v`. Xem log: `docker compose logs -f exam_server`.
+
+### 3.0. Sao lưu, khôi phục, nâng cấp
+- **Sao lưu:** `scripts/backup.sh` (Windows: `scripts\backup.bat`) ghi vào `backups/`, kiểm tra bản sao rồi giữ 14 bản mới nhất. Nên đặt lịch hằng ngày, chạy thêm một lần ngay trước và sau buổi thi, và chép một bản sang máy khác.
+- **Khôi phục:** `scripts/restore.sh backups/<file>.bak` (Windows: chạy bằng Git Bash). Lệnh này ghi đè dữ liệu hiện tại.
+- **Kiểm tra server còn sống:** `/health` trả 200 khi cả server và CSDL đều phản hồi; `docker compose ps` hiện trạng thái `healthy`.
+
+**Nâng cấp từ bản cũ** (đã có dữ liệu, mật khẩu `sa` là `Exam@12345`):
+1. Khi container cũ còn chạy, đổi mật khẩu `sa` (tự nghĩ mật khẩu mới, đủ chữ hoa, chữ thường, số):
+   ```
+   docker exec -it exam_sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "Exam@12345" -C -Q "ALTER LOGIN sa WITH PASSWORD = N'<mật khẩu mới>'"
+   ```
+2. Chép `.env.example` thành `.env` (hoặc sửa `.env` đang có): điền `MSSQL_SA_PASSWORD` là mật khẩu vừa đổi và `ADMIN_PASSWORD` mới.
+3. Chạy `start.bat` / `start.sh`. Các cột mới được thêm tự động, dữ liệu cũ giữ nguyên; mật khẩu của `admin` luôn được đặt theo `ADMIN_PASSWORD` mỗi lần khởi động.
+4. Chạy sao lưu một lần.
+5. Trang quản trị, tab *Tài khoản*: chọn các thí sinh từng dùng mật khẩu mặc định `HAU@123` (và tài khoản mẫu `giamthi1`, `SV001`… nếu có) rồi bấm **Cấp lại mật khẩu** hoặc **Khóa**.
 
 ### 3.1. Tên miền cho từng loại client
 Máy server nằm trong LAN nên **bản ghi DNS trỏ về IP LAN** của máy server (vd. `192.168.1.10`):
@@ -69,7 +89,7 @@ Chưa muốn dùng DNS: đặt `server.host=<IP LAN>` trong `client.properties` 
   Chép `fullchain.pem` và `privkey.pem` vào thư mục `certs/`, chạy lại `start.bat` – server tự bật TLS cho cả 3 cổng.
   Trên client đặt `tls.enabled=true` và **dùng tên miền** (không dùng IP) trong `client.properties`. Chứng chỉ hết hạn sau 90 ngày, cần xin lại.
 - **Chứng chỉ tự ký:** `scripts/gen_cert.sh 192.168.1.10` → `server.p12` (chép vào `certs/`) và `client_truststore.p12` (chép cho mọi client, đặt `tls.truststore=` trong `client.properties`).
-- Không có file trong `certs/` thì server chạy không mã hóa (chấp nhận được trong mạng LAN phòng thi riêng).
+- Không có file trong `certs/` thì phải đặt `ALLOW_PLAINTEXT=true` server mới chạy (chấp nhận được trong mạng LAN phòng thi riêng, không có camera).
 
 ## 4. Chạy ứng dụng client
 Build một lần: `mvn clean package` (cần JDK 17 + Maven). Kết quả: `exam_admin/target/exam_admin.jar`, `exam_client/target/exam_client.jar`
@@ -90,7 +110,18 @@ Ngoài ứng dụng JavaFX, cả ba vai trò đều dùng được **trình duy�
 | Quản trị | `http://admin.ngdhiep-fithau.id.vn[:cổng]` (hoặc `http://<IP server>[:cổng]/admin`) | `/ws/admin` |
 
 Địa chỉ gốc `/` tự chọn trang theo tên miền (`admin.`/`proctor.` → trang quản lý, còn lại → trang thí sinh); đường dẫn `/admin`, `/proctor` luôn mở đúng trang quản lý.
-Trang quản trị có đủ chức năng như ứng dụng JavaFX: kỳ thi/phòng thi, tài khoản (giám thị, thí sinh, nhập CSV), phân công, ngân hàng câu hỏi (thêm/sửa/xóa, nhập CSV), theo dõi thời gian thực, bảng điểm (tải CSV). Trang giám thị chỉ có phòng được phân công, theo dõi và bảng điểm.
+Trang quản trị có đủ chức năng như ứng dụng JavaFX: kỳ thi/phòng thi, tài khoản (giám thị, thí sinh, nhập CSV), phân công, ngân hàng câu hỏi (thêm/sửa/xóa, nhập CSV), theo dõi thời gian thực, bảng điểm (tải Excel). Trang giám thị chỉ có phòng được phân công, theo dõi và bảng điểm.
+
+**Chỉ có trên trang web** (ứng dụng JavaFX chưa có):
+- **Toàn màn hình:** trình duyệt không cho trang web tự bật F11, nên thí sinh bấm *Sẵn sàng* ở phòng chờ. Chưa vào hoặc vừa thoát toàn màn hình thì đề bị che, giám thị thấy ngay. iPhone không hỗ trợ toàn màn hình nên chỉ ghi nhận việc rời trang.
+- **Mức vi phạm:** *Nhẹ / Vừa / Nặng*, tính từ số lần và tổng thời gian rời màn hình thi, cộng cảnh báo camera (camera tối đa mức *Vừa* vì AI có thể đoán sai).
+- **Camera** (bật khi tạo phòng, cần HTTPS): giám thị xem hình trực tiếp, bấm vào để phóng to. AI chạy trên máy thí sinh, báo khi không có mặt, có nhiều người hoặc quay mặt đi quá lâu. Hình không được ghi hay lưu.
+- **Cộng giờ riêng, đình chỉ** từng thí sinh; **chấm bù** bài bị kẹt; **tải Excel**; **thống kê** phổ điểm, tỉ lệ đúng và độ phân biệt từng câu (chỉ quản trị).
+- **Mỗi thí sinh một đề** (bật khi tạo phòng): cùng số câu và tỉ lệ mức độ, khác câu hỏi. Ngân hàng cần nhiều câu hơn đề, tốt nhất gấp 4 lần.
+- **Tài khoản:** đổi mật khẩu, cấp lại mật khẩu hàng loạt (in phiếu hoặc tải CSV), khóa và mở khóa.
+
+Phòng bắt buộc toàn màn hình hoặc camera thì nên yêu cầu thí sinh thi bằng trình duyệt: ứng dụng JavaFX vẫn vào được phòng nhưng không có hai tính năng này (camera hiện *Camera tắt* ở màn hình giám thị).
+
 - Trang web và các WebSocket (`/ws/student`, `/ws/proctor`, `/ws/admin`) dùng chung **một cổng web**: mặc định ngoài máy là **80** (`WEB_HOST_PORT` trong `.env`), trong container là 8080 (`WEB_PORT`).
   Nếu cổng 80 đã bị chương trình khác chiếm, đặt `WEB_HOST_PORT=8080` trong `.env` rồi vào `http://<IP server>:8080`.
 - Cần mở thêm cổng web này trên tường lửa của máy server (cùng cách với 2203/1702/2009).
@@ -112,14 +143,14 @@ Trang quản trị có đủ chức năng như ứng dụng JavaFX: kỳ thi/ph�
      --config-dir /out/le --work-dir /tmp --logs-dir /tmp --agree-tos -m <email của bạn>
    ```
    (`cloudflare.ini` chứa một dòng `dns_cloudflare_api_token = <token>`; đã nằm ngoài thư mục được gắn vào container.)
-3. Chép `certs\le\live\student.ngdhiep-fithau.id.vnullchain.pem` và `privkey.pem` ra thẳng `certs\`, rồi `docker compose up -d --build`. Chứng chỉ hết hạn sau 90 ngày: lặp lại bước 2–3 (có thể đặt lịch).
+3. Chép `certs\le\live\student.ngdhiep-fithau.id.vn\fullchain.pem` và `privkey.pem` ra thẳng `certs\`, rồi `docker compose up -d --build`. Chứng chỉ hết hạn sau 90 ngày: lặp lại bước 2–3 (có thể đặt lịch).
 
 ### 4.2. Thí sinh và giám thị truy cập từ Internet (Cloudflare Tunnel)
 `student.` và `proctor.ngdhiep-fithau.id.vn` trỏ vào tunnel `online-exam`, nên máy nào có Internet chỉ cần mở trình duyệt vào `https://<tên miền>`.
 - Cấu hình: [cloudflared/config.yml](cloudflared/config.yml) (chỉ cho đường dẫn của thí sinh và giám thị; trang quản trị không ra Internet).
 - Bật: `.env` có `COMPOSE_PROFILES=tunnel` và `TUNNEL_ID=...`, `cloudflared/credentials.json` có trên máy server; chạy `start.bat` như bình thường.
 - Ứng dụng JavaFX của thí sinh/giám thị **không** đi qua tunnel được (tunnel chỉ chuyển trang web), nên các mục 3.1 và 4 về hai tên miền này không còn áp dụng khi đang dùng tunnel.
-- Trang đăng nhập mở công khai: không dùng mật khẩu mặc định cho giám thị và thí sinh.
+- Trang đăng nhập mở công khai. Sai mật khẩu 5 lần (cùng tài khoản, cùng IP) thì phải chờ 1 phút, tái phạm chờ lâu gấp đôi, tối đa 15 phút.
 
 - Chạy không Docker: `--web-port N` / `port.web=N` trong `server.properties` (0 = tắt).
 
@@ -131,13 +162,25 @@ Server tự tạo database `ExamDB` (tài khoản cần quyền `CREATE DATABASE
 ### Tài khoản mẫu (chỉ khi `SEED_DEMO=true` và CSDL còn trống)
 | Vai trò | Cổng | Tài khoản | Mật khẩu |
 |---|---|---|---|
-| Quản trị | 2203 | `admin` | `ADMIN_PASSWORD` (mặc định `admin123`) |
+| Quản trị | 2203 | `admin` | `ADMIN_PASSWORD` trong `.env` |
 | Giám thị | 1702 | `giamthi1` | `123456` |
 | Thí sinh | 2009 | `SV001` … `SV060` | `123456` |
 
 Kèm kỳ thi mẫu, phòng `P101` (giám thị `giamthi1` + 60 thí sinh đã được phân) và 10 câu hỏi. Với `SEED_DEMO=false` chỉ có tài khoản `admin`.
 
 ## 5. Quy trình một buổi thi
+### Trên trang web (cách dùng chính)
+**Quản trị (`/admin`):**
+1. Tab *Tài khoản*: *+ Thêm giám thị*, *+ Thêm thí sinh* hoặc *Nhập từ CSV* (`students_sample.csv`). In phiếu hoặc tải CSV mật khẩu ngay vì chỉ hiện một lần.
+2. Tab *Câu hỏi*: *+ Thêm câu hỏi* hoặc *Nhập từ file* (CSV, Word, PDF, TXT).
+3. Tab *Phòng thi*: *+ Tạo kỳ thi*, rồi *+ Tạo phòng thi* (số câu, thời gian, toàn màn hình, camera).
+4. Tab *Phân công*: chọn phòng ở góc phải, đánh dấu giám thị rồi *Lưu giám thị*, sau đó *Chọn file danh sách* để thêm thí sinh.
+
+**Giám thị (`/proctor`):** tab *Phòng thi* → *Mở phòng* → đợi thí sinh vào → *Bắt đầu thi* → *Theo dõi*.
+Trang theo dõi chuyển giữa *Danh sách* và *Camera*, lọc theo *Đang làm / Có vi phạm / Mất kết nối / Đã nộp*; cột cảnh báo luôn ở bên phải.
+*Gia hạn* và *Kết thúc* cả phòng nằm ở tab *Phòng thi*; *Cộng giờ* và *Đình chỉ* từng em nằm ở trang theo dõi.
+
+### Trên ứng dụng JavaFX
 **Quản trị (cổng 2203):**
 1. Tab *Tài khoản*: *+ Tạo giám thị*; *+ Tạo thí sinh* hoặc *Nhập danh sách CSV...* (`students_sample.csv`).
 2. Tab *Ngân hàng câu hỏi*: thêm tay hoặc *Nhập từ file...* (CSV / Word / PDF / TXT, có bước xem trước với Word/PDF/TXT).
@@ -190,7 +233,7 @@ PDF phải là PDF có lớp chữ (không phải ảnh quét). Dòng/câu khôn
 student_code,full_name,class_name,password
 SV101,Nguyễn Văn A,DHTI15A1,
 ```
-Cột `password` có thể bỏ trống = `HAU@123` cho thí sinh mới (thí sinh đã có thì giữ mật khẩu cũ). Mã SV đã tồn tại sẽ được cập nhật họ tên/lớp.
+Nên để trống cột `password`: server sinh mật khẩu ngẫu nhiên cho từng thí sinh mới và hiện **một lần** để in phiếu hoặc tải CSV (thí sinh đã có thì giữ mật khẩu cũ). Tự đặt thì cần ít nhất 8 ký tự. Mã SV đã tồn tại sẽ được cập nhật họ tên/lớp.
 
 ## 5. Đáp ứng yêu cầu đề bài
 
@@ -203,24 +246,25 @@ Cột `password` có thể bỏ trống = `HAU@123` cho thí sinh mới (thí si
 | Thời gian do server quản lý | `endsAt` duy nhất trên server; client chỉ hiển thị, bù lệch giờ bằng `serverTime`; `TIME_SYNC` 10 s |
 | Không gửi đề trước giờ | Câu hỏi chỉ nạp vào bộ nhớ và gửi khi giám thị bấm Bắt đầu |
 | Xáo đề nhưng chấm đúng | Thứ tự riêng từng thí sinh lưu trong `attempts`; chấm theo `optionId` |
-| Tự lưu đáp án | Mỗi lần chọn gửi `ANSWER` → UPSERT ngay; client giữ đáp án chưa ACK để gửi lại |
+| Tự lưu đáp án | Mỗi lần chọn gửi `ANSWER`, so với bản trong bộ nhớ, **chỉ ghi CSDL khi khác**; client giữ đáp án chưa ACK để gửi lại |
 | Heartbeat 5 s / timeout 15 s | Client PING 5 s; `HeartbeatMonitor` quét 5 s, ngắt kết nối im lặng > 15 s |
 | Vào lại sau rớt mạng | Client tự kết nối lại → đăng nhập → vào phòng → nhận đúng đề, đáp án, câu đánh dấu, giờ còn lại |
 | Một tài khoản – một phiên | `SessionManager` dùng `ConcurrentHashMap.putIfAbsent` |
-| Mật khẩu băm | SHA-256 + salt 16 byte, lặp 10.000 vòng, so sánh thời gian hằng |
+| Mật khẩu băm | PBKDF2-HMAC-SHA256 + salt 16 byte (120.000 vòng; 20.000 với mật khẩu server sinh ngẫu nhiên), so sánh thời gian hằng; mật khẩu băm kiểu cũ tự nâng cấp khi đăng nhập |
 | Server khởi động lại | `RecoveryService` dựng lại phòng từ CSDL; kỳ thi đã quá giờ được tự nộp ngay |
 | Nhiều người nộp cùng lúc khi hết giờ | Chấm cả phòng, ghi trong 1 transaction; mỗi bài chỉ chấm đúng 1 lần |
 | Vào muộn | Cấu hình theo kỳ thi: cho vào trong tối đa 15 phút từ khi bắt đầu (nhận thời gian còn lại); quá hạn hoặc không cho phép thì `LATE_JOIN_DENIED` |
 | Ghi log | `event_logs`: đăng nhập, mất kết nối, vào lại, nộp bài, mất tiêu điểm cửa sổ, TLS bị từ chối... |
 | Mã hóa | TLS 1.2/1.3 (tùy chọn): chứng chỉ thật Let's Encrypt hoặc chứng chỉ tự ký ghim trong truststore |
-| Phân quyền theo cổng | Mỗi cổng chỉ nhận đúng một vai trò (2203 quản trị, 1702 giám thị, 2009 thí sinh); đăng nhập sai cổng bị từ chối, sai quá 5 lần bị ngắt |
+| Phân quyền theo cổng | Mỗi cổng chỉ nhận đúng một vai trò (2203 quản trị, 1702 giám thị, 2009 thí sinh); đăng nhập sai cổng bị từ chối; `LoginGuard` bắt chờ khi sai mật khẩu nhiều lần |
 | Giám thị chỉ vào phòng được phân | `RoomGuard` kiểm tra bảng `room_proctors` ở mọi thao tác theo dõi/bắt đầu/kết thúc/bảng điểm; giám thị không có API ngân hàng câu hỏi |
 | Thí sinh chỉ vào phòng được phân | `JOIN_ROOM` kiểm tra bảng `room_students` (`NOT_ASSIGNED`) |
 | Mỗi phòng bắt đầu độc lập | Mỗi phòng là một `ExamRoom` riêng với giờ bắt đầu, đề xáo riêng; giám thị phụ trách phòng nào thì bấm ▶ Bắt đầu phòng đó |
 | Cảnh báo rời cửa sổ thi | Server gửi `WARNING` cho thí sinh (màn hình đỏ phủ lên bài thi) và `VIOLATION` vào cột "Thông báo vi phạm" của giám thị |
 
 ## 6. Kiểm thử
-- Unit test: `mvn test` (JSON một dòng, CSV, xáo đề + chấm điểm, đọc câu hỏi từ văn bản, cấu hình cổng).
+- Test tự động: `mvn test`. Ngoài unit test còn có `EndToEndTest` chạy cả server và nói chuyện qua WebSocket (tài khoản, phân quyền, một ca thi đầy đủ, khởi động lại giữa giờ, CSDL hỏng lúc nộp bài).
+- Mặc định test dùng CSDL H2 trong bộ nhớ. Nên chạy lại trên SQL Server thật trước buổi thi đầu tiên: đặt `TEST_DB_URL`, `TEST_DB_USER`, `TEST_DB_PASSWORD` rồi `mvn test` (mỗi test tạo rồi xóa một database `ExamTest_...`).
 - Kịch bản thủ công: `docs/test_plan.md`.
 
 ## 7. Hạn chế đã biết
@@ -228,7 +272,7 @@ Cột `password` có thể bỏ trống = `HAU@123` cho thí sinh mới (thí si
 - Ứng dụng quản trị/giám thị chưa tự kết nối lại; khi mất kết nối sẽ quay về màn hình đăng nhập.
 - Máy thí sinh tắt đột ngột có thể phải chờ tối đa 15 giây mới đăng nhập lại được.
 - Mã phòng là duy nhất trên toàn hệ thống (không dùng lại mã của phòng đã kết thúc).
-- Sửa nội dung câu hỏi đã dùng trong phòng đã kết thúc sẽ thay đổi nội dung khi xem lại (điểm đã lưu không đổi).
-- Phát hiện "mất tiêu điểm" chỉ dựa trên sự kiện cửa sổ JavaFX; không chặn được chụp màn hình hay máy thứ hai.
-- Chưa có chức năng đổi mật khẩu / khóa tài khoản trong giao diện; việc này làm trực tiếp trong CSDL.
+- Phát hiện rời màn hình, toàn màn hình và camera đều chạy trên máy thí sinh nên người rành kỹ thuật có thể qua mặt; không chặn được chụp màn hình hay điện thoại thứ hai. Đây là công cụ hỗ trợ, không thay giám thị.
+- Server chạy một tiến trình và kết nối CSDL bằng tài khoản `sa`; chưa có tài khoản CSDL quyền hạn chế và chưa có máy dự phòng.
+- Tối đa 300 kết nối thí sinh mỗi loại (TCP, web).
 - Nhập PDF chỉ đọc được PDF có lớp chữ; bố cục nhiều cột hoặc bảng có thể làm sai thứ tự câu – nên xem trước khi nhập.

@@ -21,8 +21,12 @@ import java.util.Optional;
 public class ExamDao {
     private static final String SELECT_EXAM =
             "SELECT e.id, e.name, e.room_code, e.duration_minutes, e.question_count, e.shuffle_questions, "
-            + "e.shuffle_options, e.allow_late_join, e.status, e.started_at, e.ends_at, e.series_id, s.name "
+            + "e.shuffle_options, e.allow_late_join, e.status, e.started_at, e.ends_at, e.series_id, s.name, "
+            + "e.unique_papers, e.easy_count, e.medium_count, e.hard_count, e.require_fullscreen, e.require_camera "
             + "FROM exams e LEFT JOIN exam_series s ON s.id = e.series_id ";
+
+    /** Kho câu hỏi của phòng "mỗi thí sinh một đề" lớn gấp mấy lần số câu của một đề. */
+    public static final int POOL_FACTOR = 4;
 
     private final Database db;
 
@@ -137,13 +141,15 @@ public class ExamDao {
      */
     public long create(String name, String roomCode, int durationMinutes, int questionCount,
                        boolean shuffleQuestions, boolean shuffleOptions, boolean allowLateJoin,
-                       String topic, int[] perLevel, Long seriesId, long adminId, long now) {
+                       String topic, int[] perLevel, Long seriesId, long adminId, long now,
+                       boolean uniquePapers, boolean requireFullscreen, boolean requireCamera) {
         return db.inTransaction(c -> {
             long examId;
             try (PreparedStatement ps = c.prepareStatement(
                     "INSERT INTO exams(name, room_code, duration_minutes, question_count, shuffle_questions, "
-                            + "shuffle_options, allow_late_join, status, created_by, created_at, series_id) "
-                            + "VALUES (?,?,?,?,?,?,?,'DRAFT',?,?,?)", java.sql.Statement.RETURN_GENERATED_KEYS)) {
+                            + "shuffle_options, allow_late_join, status, created_by, created_at, series_id, "
+                            + "unique_papers, easy_count, medium_count, hard_count, require_fullscreen, require_camera) "
+                            + "VALUES (?,?,?,?,?,?,?,'DRAFT',?,?,?,?,?,?,?,?,?)", java.sql.Statement.RETURN_GENERATED_KEYS)) {
                 ps.setString(1, name);
                 ps.setString(2, roomCode);
                 ps.setInt(3, durationMinutes);
@@ -155,6 +161,12 @@ public class ExamDao {
                 ps.setLong(9, now);
                 if (seriesId == null) ps.setNull(10, java.sql.Types.BIGINT);
                 else ps.setLong(10, seriesId);
+                ps.setInt(11, uniquePapers ? 1 : 0);
+                for (int i = 0; i < 3; i++) {
+                    ps.setObject(12 + i, perLevel == null ? null : perLevel[i], java.sql.Types.INTEGER);
+                }
+                ps.setInt(15, requireFullscreen ? 1 : 0);
+                ps.setInt(16, requireCamera ? 1 : 0);
                 ps.executeUpdate();
                 try (ResultSet keys = ps.getGeneratedKeys()) {
                     keys.next();
@@ -173,7 +185,8 @@ public class ExamDao {
                     int need = perLevel == null ? questionCount : perLevel[i];
                     if (need == 0) continue;
                     Integer level = perLevel == null ? null : i + 1;
-                    pick.setInt(1, need);
+                    // Đề khác nhau: lấy kho gấp POOL_FACTOR lần (hoặc ít hơn nếu ngân hàng không đủ) để từng thí sinh rút riêng
+                    pick.setInt(1, uniquePapers ? need * POOL_FACTOR : need);
                     pick.setString(2, topic);
                     pick.setString(3, topic);
                     pick.setObject(4, level, java.sql.Types.INTEGER);
@@ -195,19 +208,21 @@ public class ExamDao {
 
     /** Bộ câu hỏi của kỳ thi theo thứ tự gốc, mỗi câu kèm phương án theo vị trí gốc (A,B,C,D). */
     public List<QuestionItem> loadQuestions(long examId) {
-        String sql = "SELECT q.id, q.content, o.id, o.content, o.is_correct "
+        String sql = "SELECT q.id, q.content, o.id, o.content, o.is_correct, q.difficulty "
                 + "FROM exam_questions eq "
                 + "JOIN questions q ON q.id = eq.question_id "
                 + "JOIN question_options o ON o.question_id = q.id "
                 + "WHERE eq.exam_id = ? ORDER BY eq.order_no, o.position";
         Map<Long, String> contents = new LinkedHashMap<>();
         Map<Long, List<OptionItem>> options = new LinkedHashMap<>();
+        Map<Long, Integer> levels = new LinkedHashMap<>();
         try (Connection c = db.getConnection(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, examId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     long qid = rs.getLong(1);
                     contents.putIfAbsent(qid, rs.getString(2));
+                    levels.putIfAbsent(qid, rs.getInt(6));
                     options.computeIfAbsent(qid, k -> new ArrayList<>())
                            .add(new OptionItem(rs.getLong(3), rs.getString(4), rs.getInt(5) == 1));
                 }
@@ -216,7 +231,7 @@ public class ExamDao {
             throw new DataAccessException(e);
         }
         List<QuestionItem> result = new ArrayList<>();
-        contents.forEach((qid, content) -> result.add(new QuestionItem(qid, content, List.copyOf(options.get(qid)))));
+        contents.forEach((qid, content) -> result.add(new QuestionItem(qid, content, List.copyOf(options.get(qid)), levels.get(qid))));
         return result;
     }
 
@@ -240,6 +255,12 @@ public class ExamDao {
         Long seriesId = rs.wasNull() ? null : sid;
         return new ExamRow(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getInt(4), rs.getInt(5),
                 rs.getInt(6) == 1, rs.getInt(7) == 1, rs.getInt(8) == 1,
-                ExamStatus.valueOf(rs.getString(9)), started, ends, seriesId, rs.getString(13));
+                ExamStatus.valueOf(rs.getString(9)), started, ends, seriesId, rs.getString(13),
+                rs.getInt(14) == 1, nullableInt(rs, 15), nullableInt(rs, 16), nullableInt(rs, 17), rs.getInt(18) == 1, rs.getInt(19) == 1);
+    }
+
+    private static Integer nullableInt(ResultSet rs, int col) throws SQLException {
+        int v = rs.getInt(col);
+        return rs.wasNull() ? null : v;
     }
 }

@@ -208,7 +208,7 @@ final class Dialogs {
                 seriesBox.getValue().seriesId(),
                 byLevel.isSelected() ? levels.get(0).getValue() : null,
                 byLevel.isSelected() ? levels.get(1).getValue() : null,
-                byLevel.isSelected() ? levels.get(2).getValue() : null));
+                byLevel.isSelected() ? levels.get(2).getValue() : null, null, null, null));
         return d.showAndWait();
     }
 
@@ -259,7 +259,7 @@ final class Dialogs {
         TextField name = new TextField();
         TextField cls = new TextField();
         PasswordField pass = new PasswordField();
-        pass.setPromptText("Để trống = HAU@123 (SV mới) / giữ nguyên (SV cũ)");
+        pass.setPromptText("Để trống = tự sinh (SV mới) / giữ nguyên (SV cũ)");
         Label error = new Label();
         error.getStyleClass().add("error");
         GridPane g = grid();

@@ -22,9 +22,12 @@ import vn.ltm.exam.server.service.ImportService;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
+import java.net.UnknownHostException;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -123,6 +126,17 @@ public class WebGateway {
                 f.setMaxTextMessageSize(MAX_FRAME_BYTES);
             });
         });
+        a.before(h -> {
+            h.header("X-Content-Type-Options", "nosniff").header("X-Frame-Options", "DENY").header("Referrer-Policy", "no-referrer");
+            h.header("Permissions-Policy", "camera=(self), microphone=(), geolocation=()");
+            // 'wasm-unsafe-eval' + blob: chỉ để chạy bộ nhận diện khuôn mặt (WebAssembly) đặt ngay trên server này
+            h.header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; "
+                    + "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws: wss:; "
+                    + "frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+            if (h.path().startsWith("/vendor/")) h.header("Cache-Control", "public, max-age=604800");
+            if (https) h.header("Strict-Transport-Security", "max-age=31536000");
+        });
+        a.get("/health", this::health);
         a.get("/", ctx -> servePage(ctx, isStaffHost(ctx.host()) ? staffPage : studentPage));
         a.get("/admin", ctx -> servePage(ctx, staffPage));
         a.get("/proctor", ctx -> servePage(ctx, staffPage));
@@ -138,6 +152,16 @@ public class WebGateway {
                 + (defaultPort ? "" : ":" + config.webPort()) + "/ cho thí sinh, /admin, /proctor cho quản lý), WebSocket "
                 + STUDENT_PATH + ", " + ADMIN_PATH + ", " + PROCTOR_PATH
                 + (https ? " – MÃ HÓA TLS" : " – KHÔNG mã hóa"));
+    }
+
+    /** Cho Docker/giám sát ngoài: 200 khi server và CSDL đều phản hồi. */
+    private void health(Context http) {
+        try (var c = ctx.db().getConnection(); var st = c.createStatement(); var rs = st.executeQuery("SELECT 1")) {
+            rs.next();
+            reply(http, 200, Map.of("status", "ok"));
+        } catch (Exception e) {
+            reply(http, 503, Map.of("status", "db_error"));
+        }
     }
 
     private static void servePage(Context ctx, byte[] page) {
@@ -202,10 +226,27 @@ public class WebGateway {
         });
     }
 
-    private static String remoteIp(WsContext wsCtx) {
+    /**
+     * IP thật của người dùng. Qua Cloudflare Tunnel thì địa chỉ socket luôn là máy chạy cloudflared, IP thật nằm ở header
+     * CF-Connecting-IP; header này ai cũng giả được nên chỉ tin khi kết nối đến từ proxy khai báo trong TRUSTED_PROXIES.
+     */
+    private String remoteIp(WsContext wsCtx) {
         SocketAddress a = wsCtx.session.getRemoteAddress();
-        if (a instanceof InetSocketAddress isa && isa.getAddress() != null) return isa.getAddress().getHostAddress();
-        return "?";
+        if (!(a instanceof InetSocketAddress isa) || isa.getAddress() == null) return "?";
+        String real = wsCtx.header("CF-Connecting-IP");
+        if (real != null && real.matches("[0-9a-fA-F:.]{3,45}") && isTrustedProxy(isa.getAddress())) return real;
+        return isa.getAddress().getHostAddress();
+    }
+
+    private boolean isTrustedProxy(InetAddress peer) {
+        for (String host : config.trustedProxies()) {
+            try {
+                if (Arrays.asList(InetAddress.getAllByName(host)).contains(peer)) return true;
+            } catch (UnknownHostException e) {
+                // proxy chưa chạy: coi như không tin
+            }
+        }
+        return false;
     }
 
     public void stop() {

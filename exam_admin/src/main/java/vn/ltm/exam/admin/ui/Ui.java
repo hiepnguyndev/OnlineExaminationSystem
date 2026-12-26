@@ -74,6 +74,22 @@ final class Ui {
         a.show();
     }
 
+    /** Mật khẩu server vừa sinh chỉ hiện đúng một lần: dạng CSV để chép sang Excel. */
+    static void showPasswords(java.util.List<vn.ltm.exam.common.dto.Dtos.Credential> list) {
+        StringBuilder sb = new StringBuilder("ma_dang_nhap,ho_ten,lop,mat_khau\n");
+        for (var c : list) {
+            sb.append(c.username()).append(',').append(c.fullName()).append(',')
+                    .append(c.className() == null ? "" : c.className()).append(',').append(c.password()).append('\n');
+        }
+        javafx.scene.control.TextArea area = new javafx.scene.control.TextArea(sb.toString());
+        area.setEditable(false);
+        Alert a = new Alert(Alert.AlertType.INFORMATION, "", ButtonType.OK);
+        a.setTitle("Mật khẩu vừa cấp");
+        a.setHeaderText("Chép lại ngay: mật khẩu chỉ hiện một lần này (" + list.size() + " tài khoản)");
+        a.getDialogPane().setContent(area);
+        a.show();
+    }
+
     static boolean confirm(String header, String message) {
         Alert a = new Alert(Alert.AlertType.CONFIRMATION, message, ButtonType.OK, ButtonType.CANCEL);
         a.setHeaderText(header);

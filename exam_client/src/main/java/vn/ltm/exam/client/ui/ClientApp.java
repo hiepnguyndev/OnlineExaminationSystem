@@ -174,6 +174,7 @@ public class ClientApp extends Application implements ClientListener {
             table.getColumns().add(col("Kết quả", i -> switch (i.status()) {
                 case "CORRECT" -> "✔ Đúng";
                 case "WRONG" -> "✘ Sai";
+                case "ANSWERED" -> "Đã trả lời";
                 default -> "○ Chưa trả lời";
             }, 90));
             table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);

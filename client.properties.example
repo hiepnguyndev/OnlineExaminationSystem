@@ -1,0 +1,10 @@
+# Chép thành client.properties, đặt cạnh file jar của ứng dụng JavaFX
+# IP hoặc tên miền của máy server. Bỏ dòng này thì dùng tên miền mặc định của từng vai trò.
+server.host=192.168.1.10
+
+# TLS với chứng chỉ thật (Let's Encrypt): bật dòng dưới và dùng TÊN MIỀN ở server.host
+#tls.enabled=true
+
+# TLS với chứng chỉ tự ký (scripts/gen_cert)
+#tls.truststore=client_truststore.p12
+#tls.password=changeit

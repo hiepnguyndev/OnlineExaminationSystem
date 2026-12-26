@@ -1,6 +1,7 @@
 package vn.ltm.exam.server.service;
 
 import vn.ltm.exam.common.model.Enums.ExamStatus;
+import vn.ltm.exam.server.dao.AttemptDao;
 import vn.ltm.exam.server.dao.ExamDao;
 import vn.ltm.exam.server.dao.Rows.ExamRow;
 import vn.ltm.exam.server.log.EventLogger;
@@ -19,16 +20,19 @@ import vn.ltm.exam.server.room.ExamRoomManager;
  */
 public class RecoveryService {
     private final ExamDao examDao;
+    private final AttemptDao attemptDao;
     private final ExamRoomManager rooms;
     private final EventLogger logger;
 
-    public RecoveryService(ExamDao examDao, ExamRoomManager rooms, EventLogger logger) {
+    public RecoveryService(ExamDao examDao, AttemptDao attemptDao, ExamRoomManager rooms, EventLogger logger) {
         this.examDao = examDao;
+        this.attemptDao = attemptDao;
         this.rooms = rooms;
         this.logger = logger;
     }
 
     public void recover() {
+        recoverStuck();
         long now = System.currentTimeMillis();
         for (ExamRow row : examDao.findAll()) {
             if (row.status() != ExamStatus.RUNNING && row.status() != ExamStatus.OPEN) continue;
@@ -38,6 +42,13 @@ public class RecoveryService {
                         ? "đã quá giờ khi server tắt -> kết thúc và tự nộp"
                         : "đang thi, còn " + (row.endsAt() - now) / 1000 + " giây";
             logger.log(room.examId(), EventLogger.Actor.SYSTEM, null, "SERVER_RECOVERY", detail, null);
+        }
+    }
+
+    /** Phòng ghi là ENDED nhưng còn bài dở (dữ liệu do bản cũ để lại khi CSDL lỗi lúc tự nộp): chấm bù. */
+    private void recoverStuck() {
+        for (long examId : attemptDao.endedExamsWithStuckAttempts()) {
+            rooms.getOrLoad(examId).ifPresent(r -> r.regradeStuck(EventLogger.Actor.SYSTEM, null));
         }
     }
 }

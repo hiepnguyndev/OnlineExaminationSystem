@@ -38,7 +38,7 @@ import static vn.ltm.exam.common.util.Console.reader;
 public class AdminMain {
     private static final String HELP = """
             Lệnh:
-              login <user> <mật khẩu>   vd: login admin admin123
+              login <user> <mật khẩu>   vd: login admin mat-khau
               exams                     danh sách kỳ thi
               open <examId>             mở phòng cho thí sinh vào chờ
               start <examId>            bắt đầu thi (phát đề)

@@ -21,8 +21,8 @@ RUN mvn -q -B -pl exam_server -am package -DskipTests
 FROM eclipse-temurin:17-jre
 ENV TZ=Asia/Ho_Chi_Minh \
     JAVA_TOOL_OPTIONS="-Dfile.encoding=UTF-8"
-# openssl: đổi chứng chỉ PEM (Let's Encrypt) sang PKCS12 khi khởi động
-RUN apt-get update && apt-get install -y --no-install-recommends openssl \
+# openssl: đổi chứng chỉ PEM (Let's Encrypt) sang PKCS12 khi khởi động; curl: kiểm tra /health
+RUN apt-get update && apt-get install -y --no-install-recommends openssl curl \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /src/exam_server/target/exam_server.jar /app/exam_server.jar
